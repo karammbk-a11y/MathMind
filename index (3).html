@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathMind AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #0a0a0f; --paper: #f5f3ee; --paper2: #ede9e0; --paper3: #e4dfd5;
+  --accent: #e84c1e; --accent2: #2563ff; --gold: #c9972b;
+  --muted: #8a8578; --border: #d4cfc4; --radius: 2px;
+  --mono: 'DM Mono', monospace; --display: 'Syne', sans-serif;
+  --sidebar-w: 260px;
+}
+[data-theme="dark"] {
+  --ink: #f0ede8; --paper: #141414; --paper2: #1e1e1e; --paper3: #252525;
+  --accent: #ff6b3d; --accent2: #5b8fff; --gold: #e0b04a;
+  --muted: #6b6660; --border: #2e2e2e;
+}
+body { background:var(--paper); color:var(--ink); font-family:var(--mono); min-height:100vh; display:flex; flex-direction:column; overflow:hidden; transition: background 0.3s, color 0.3s; }
+body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E"); pointer-events:none; z-index:999; opacity:0.4; }
+
+#app-wrapper { display:none; flex-direction:row; height:100vh; width:100vw; overflow:hidden; }
+#app-wrapper.visible { display:flex; }
+
+/* ── CHAT SIDEBAR ── */
+#chat-sidebar { width:var(--sidebar-w); background:var(--paper2); border-right:1.5px solid var(--border); display:flex; flex-direction:column; height:100vh; flex-shrink:0; transition:width 0.22s cubic-bezier(0.4,0,0.2,1); overflow:hidden; }
+#chat-sidebar.collapsed { width:0; border-right:none; }
+.sidebar-top { padding:14px 14px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; }
+.logo { font-family:var(--display); font-size:18px; font-weight:800; letter-spacing:-0.5px; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.logo-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; flex-shrink:0; animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1;} 50%{transform:scale(1.4);opacity:0.7;} }
+.new-chat-btn { background:var(--ink); color:var(--paper); border:none; border-radius:var(--radius); font-size:20px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; transition:background 0.15s; line-height:1; font-family:var(--mono); }
+.new-chat-btn:hover { background:var(--accent); }
+.chat-list-scroll { flex:1; overflow-y:auto; padding:8px 6px; }
+.chat-list-scroll::-webkit-scrollbar { width:3px; }
+.chat-list-scroll::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+.chat-group-label { font-size:9px; letter-spacing:0.16em; text-transform:uppercase; color:var(--muted); padding:10px 8px 4px; font-weight:500; }
+.chat-item { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:4px; cursor:pointer; border:1px solid transparent; transition:all 0.12s; position:relative; }
+.chat-item:hover { background:var(--paper3); border-color:var(--border); }
+.chat-item.active { background:var(--paper); border-color:var(--border); }
+.chat-item-icon { font-size:13px; flex-shrink:0; color:var(--muted); }
+.chat-item-title { font-size:12px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; line-height:1.4; }
+.chat-item-actions { display:none; gap:2px; flex-shrink:0; }
+.chat-item:hover .chat-item-actions, .chat-item.active .chat-item-actions { display:flex; }
+.chat-action-btn { background:none; border:none; cursor:pointer; color:var(--muted); font-size:12px; padding:2px 4px; border-radius:2px; transition:color 0.12s; display:flex; align-items:center; }
+.chat-action-btn:hover { color:var(--accent); }
+.rename-input { font-family:var(--mono); font-size:12px; color:var(--ink); background:var(--paper); border:1px solid var(--accent2); border-radius:2px; padding:2px 6px; outline:none; width:100%; }
+.sidebar-bottom { border-top:1px solid var(--border); padding:12px 14px; flex-shrink:0; }
+.user-row { display:flex; align-items:center; gap:10px; }
+.user-avatar { width:28px; height:28px; border-radius:50%; background:var(--ink); color:var(--paper); display:flex; align-items:center; justify-content:center; font-family:var(--display); font-size:12px; font-weight:700; flex-shrink:0; }
+.user-info { flex:1; min-width:0; }
+.user-name { font-size:12px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.user-email { font-size:10px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.user-tokens { font-size:10px; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px; }
+.logout-btn { background:none; border:1px solid var(--border); border-radius:var(--radius); font-family:var(--mono); font-size:10px; color:var(--muted); padding:3px 8px; cursor:pointer; flex-shrink:0; transition:all 0.15s; }
+.logout-btn:hover { border-color:var(--accent); color:var(--accent); }
+.mode-switch-row { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+.mode-btn { background:var(--paper); border:1px solid var(--border); border-radius:var(--radius); color:var(--ink); padding:10px 12px; font-family:var(--mono); font-size:12px; cursor:pointer; text-align:center; transition:all 0.15s; }
+.mode-btn:hover { border-color:var(--accent); color:var(--accent); }
+.mode-note { font-size:10px; color:var(--muted); line-height:1.4; }
+
+/* ── MAIN CONTENT ── */
+#main-content { flex:1; display:flex; flex-direction:column; height:100vh; min-width:0; }
+.topbar { position:relative; border-bottom:1.5px solid var(--border); padding:0 20px; height:54px; display:flex; align-items:center; justify-content:space-between; background:var(--paper); flex-shrink:0; }
+.topbar-left { display:flex; align-items:center; gap:12px; min-width:0; }
+.toggle-sidebar-btn { background:none; border:1px solid var(--border); border-radius:var(--radius); width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:16px; transition:all 0.15s; flex-shrink:0; }
+.toggle-sidebar-btn:hover { border-color:var(--ink); color:var(--ink); }
+.topbar-title { font-family:var(--display); font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); min-width:0; }
+.header-tag { font-size:10px; letter-spacing:0.12em; color:var(--muted); text-transform:uppercase; border:1px solid var(--border); padding:4px 10px; border-radius:var(--radius); white-space:nowrap; }
+
+/* ── MESSAGES ── */
+.messages { flex:1; overflow-y:auto; padding:32px 48px; display:flex; flex-direction:column; gap:24px; scroll-behavior:smooth; }
+.messages::-webkit-scrollbar { width:4px; }
+.messages::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);} }
+.welcome { text-align:center; padding:60px 20px; opacity:0; animation:fadeUp 0.6s ease forwards; }
+.welcome-symbol { font-family:var(--display); font-size:64px; font-weight:800; color:var(--accent); line-height:1; margin-bottom:16px; letter-spacing:-3px; }
+.welcome h2 { font-family:var(--display); font-size:26px; font-weight:700; margin-bottom:10px; letter-spacing:-0.5px; }
+.welcome p { font-size:13px; color:var(--muted); max-width:400px; margin:0 auto 28px; line-height:1.7; }
+.welcome-examples { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:560px; margin:0 auto; }
+.welcome-chip { background:var(--paper2); border:1px solid var(--border); border-radius:20px; padding:7px 14px; font-family:var(--mono); font-size:11.5px; color:var(--ink); cursor:pointer; transition:all 0.15s; }
+.welcome-chip:hover { background:var(--paper); border-color:var(--accent); color:var(--accent); }
+.message { display:flex; flex-direction:column; gap:6px; opacity:0; animation:fadeUp 0.4s ease forwards; max-width:820px; width:100%; }
+.message.user { align-self:flex-end; align-items:flex-end; }
+.message.ai { align-self:flex-start; align-items:flex-start; }
+.msg-label { font-size:9px; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); padding:0 4px; }
+.msg-bubble { border-radius:var(--radius); padding:14px 18px; font-size:13.5px; line-height:1.75; max-width:680px; border:1.5px solid transparent; }
+.message.user .msg-bubble { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+.message.ai .msg-bubble { background:var(--paper); border-color:var(--border); color:var(--ink); position:relative; }
+.copy-btn { position:absolute; top:8px; right:8px; background:none; border:none; cursor:pointer; color:var(--muted); font-size:12px; opacity:0; transition:opacity 0.2s; padding:4px; border-radius:3px; }
+.message.ai:hover .copy-btn { opacity:1; }
+.copy-btn:hover { background:var(--paper3); color:var(--ink); }
+.solution-block { margin-top:8px; }
+.step-row { display:grid; grid-template-columns:22px 1fr; gap:8px 12px; align-items:baseline; padding:5px 0; border-bottom:1px solid var(--border); }
+.step-row:last-child { border-bottom:none; }
+.step-num { font-size:10px; color:var(--muted); font-weight:500; padding-top:2px; }
+.step-content { font-size:13px; line-height:1.7; }
+.step-math { font-family:var(--mono); background:var(--paper2); border:1px solid var(--border); border-radius:2px; padding:3px 8px; display:inline-block; margin:2px 0; font-size:13px; color:var(--accent2); }
+.step-explain { color:var(--muted); font-size:12px; margin-top:2px; }
+.answer-box { margin-top:14px; border:2px solid var(--accent); border-radius:var(--radius); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; background:#fff8f6; }
+.answer-label { font-size:10px; letter-spacing:0.15em; text-transform:uppercase; color:var(--accent); font-weight:500; }
+.answer-value { font-family:var(--display); font-size:22px; font-weight:700; color:var(--accent); letter-spacing:-0.5px; }
+.section-heading { font-family:var(--display); font-size:13px; font-weight:600; color:var(--gold); text-transform:uppercase; letter-spacing:0.1em; margin:12px 0 6px; border-bottom:1px solid var(--border); padding-bottom:4px; }
+.thinking-indicator { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); padding:12px 18px; border:1.5px solid var(--border); border-radius:var(--radius); background:var(--paper); opacity:0; animation:fadeUp 0.3s ease forwards; }
+.thinking-dots span { display:inline-block; width:5px; height:5px; background:var(--accent); border-radius:50%; animation:blink 1.2s ease-in-out infinite; margin-right:3px; }
+.thinking-dots span:nth-child(2){animation-delay:0.2s;} .thinking-dots span:nth-child(3){animation-delay:0.4s;}
+@keyframes blink{0%,100%{opacity:0.2;transform:scale(0.8);}50%{opacity:1;transform:scale(1.1);}}
+.error-bubble { background:#fff2f0; border:1.5px solid #fca9a0; border-radius:var(--radius); padding:12px 16px; font-size:12.5px; color:#8b1a00; }
+
+/* ── INPUT ── */
+.input-area { border-top:1.5px solid var(--border); padding:18px 48px; background:var(--paper); flex-shrink:0; }
+.input-row { display:flex; gap:10px; align-items:flex-end; }
+.input-wrap { flex:1; }
+textarea { width:100%; font-family:var(--mono); font-size:13.5px; color:var(--ink); background:var(--paper2); border:1.5px solid var(--border); border-radius:var(--radius); padding:14px 16px; resize:none; outline:none; line-height:1.6; min-height:52px; max-height:160px; transition:border-color 0.15s; overflow-y:auto; }
+textarea:focus { border-color:var(--ink); }
+textarea::placeholder { color:var(--muted); }
+.send-btn { background:var(--ink); color:var(--paper); border:none; border-radius:var(--radius); width:52px; height:52px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s; flex-shrink:0; font-size:18px; }
+.send-btn:hover { background:var(--accent); }
+.send-btn:disabled { background:var(--border); cursor:not-allowed; }
+.input-hint { font-size:10px; color:var(--muted); margin-top:8px; letter-spacing:0.05em; }
+kbd { background:var(--paper2); border:1px solid var(--border); border-radius:2px; padding:1px 5px; font-family:var(--mono); font-size:10px; }
+
+/* ── DARK MODE TOGGLE ── */
+.dark-toggle { background:none; border:1px solid var(--border); border-radius:var(--radius); width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:15px; transition:all 0.15s; flex-shrink:0; }
+.dark-toggle:hover { border-color:var(--ink); color:var(--ink); }
+.export-btn { background:none; border:1px solid var(--border); border-radius:var(--radius); width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:15px; transition:all 0.15s; flex-shrink:0; }
+.export-btn:hover { border-color:var(--ink); color:var(--ink); }
+.settings-btn { background:none; border:1px solid var(--border); border-radius:var(--radius); width:30px; height:30px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:15px; transition:all 0.15s; flex-shrink:0; }
+.settings-btn:hover { border-color:var(--ink); color:var(--ink); }
+.upgrade-page { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:520; align-items:center; justify-content:center; }
+.upgrade-page .upgrade-card { background:var(--paper); border-radius:14px; padding:28px; width:min(560px,90%); max-height:90vh; overflow-y:auto; box-shadow:0 28px 60px rgba(0,0,0,0.24); }
+.upgrade-page .upgrade-card h2 { margin:0 0 12px; font-family:var(--display); font-size:24px; }
+.upgrade-page .upgrade-card p { margin:0 12px 18px; color:var(--muted); line-height:1.6; }
+.upgrade-page .upgrade-features { display:grid; gap:12px; margin-bottom:22px; }
+.upgrade-page .upgrade-feature { padding:14px 16px; border-radius:12px; background:var(--paper2); border:1px solid var(--border); }
+.upgrade-page .upgrade-feature strong { display:block; margin-bottom:6px; }
+.upgrade-page .upgrade-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; }
+.upgrade-page .upgrade-actions input { flex:1; min-width:220px; padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:var(--paper); font-family:var(--mono); }
+.upgrade-page .upgrade-actions button,
+.upgrade-page .upgrade-actions .cashapp-btn { padding:12px 16px; border-radius:10px; border:none; cursor:pointer; font-family:var(--mono); text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+.upgrade-page .upgrade-actions button { background:var(--accent); color:var(--paper); }
+.upgrade-page .upgrade-actions button:hover { background:var(--accent2); }
+.upgrade-page .upgrade-actions .cashapp-btn { background:#00c244; color:#ffffff; }
+.upgrade-page .upgrade-actions .cashapp-btn:hover { background:#009e35; }
+.upgrade-page .upgrade-note { font-size:13px; color:var(--muted); margin-top:16px; }
+.upgrade-page .premium-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; background:rgba(232,76,30,0.12); color:var(--accent); font-weight:700; font-size:12px; margin-left:6px; }
+.upgrade-page .progress-bar { width:100%; height:10px; border-radius:999px; background:var(--paper2); overflow:hidden; margin-top:10px; }
+.upgrade-page .progress-fill { width:0; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); animation:progress-stripe 2s linear infinite; background-size:200% 100%; }
+@keyframes progress-stripe { 0%{background-position:0 0;} 100%{background-position:200% 0;} }
+.thinking-progress { width:100%; margin-top:12px; }
+.thinking-progress .progress-bar { width:100%; height:8px; border-radius:999px; background:var(--paper2); overflow:hidden; }
+.thinking-progress .progress-fill { width:100%; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); animation:progress-stripe 1.8s linear infinite; background-size:200% 100%; }
+
+/* ── IMAGE UPLOAD ── */
+.upload-btn { background:none; border:1px solid var(--border); border-radius:var(--radius); width:38px; height:38px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--muted); font-size:17px; transition:all 0.15s; flex-shrink:0; }
+.upload-btn:hover { border-color:var(--accent2); color:var(--accent2); }
+#file-input { display:none; }
+.image-preview-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; padding:8px 12px; background:var(--paper2); border:1px solid var(--border); border-radius:var(--radius); }
+.image-preview-thumb { width:40px; height:40px; object-fit:cover; border-radius:2px; border:1px solid var(--border); }
+.image-preview-name { font-size:11px; color:var(--muted); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.image-preview-remove { background:none; border:none; cursor:pointer; color:var(--muted); font-size:14px; transition:color 0.12s; }
+.image-preview-remove:hover { color:var(--accent); }
+.msg-image { max-width:280px; max-height:200px; border-radius:2px; border:1px solid var(--border); display:block; margin-bottom:8px; }
+
+/* ── GRAPH BLOCK ── */
+.graph-block { margin-top:12px; border:1.5px solid var(--border); border-radius:var(--radius); overflow:hidden; background:var(--paper2); }
+.graph-header { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border); background:var(--paper3); }
+.graph-title { font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); }
+.graph-container { height:280px; padding:4px; }
+.plot-btn { display:inline-flex; align-items:center; gap:6px; margin-top:10px; background:var(--paper2); border:1px solid var(--border); border-radius:var(--radius); padding:6px 12px; font-family:var(--mono); font-size:11px; color:var(--accent2); cursor:pointer; transition:all 0.15s; }
+.plot-btn:hover { border-color:var(--accent2); background:var(--paper3); }
+
+/* ── AUTH ── */
+#auth-screen { position:fixed; inset:0; background:var(--paper); z-index:500; display:flex; align-items:center; justify-content:center; animation:fadeIn 0.4s ease; }
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.auth-card { width:100%; max-width:420px; padding:48px 44px; border:1.5px solid var(--border); border-radius:4px; background:var(--paper); position:relative; animation:slideUp 0.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+@keyframes slideUp{from{opacity:0;transform:translateY(28px);}to{opacity:1;transform:translateY(0);}}
+.auth-card::before { content:''; position:absolute; top:0;left:0;right:0; height:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px 4px 0 0; }
+.auth-symbol { font-family:var(--display); font-size:48px; font-weight:800; color:var(--accent); letter-spacing:-2px; line-height:1; margin-bottom:20px; }
+.auth-title { font-family:var(--display); font-size:24px; font-weight:700; letter-spacing:-0.5px; margin-bottom:6px; }
+.auth-subtitle { font-size:12px; color:var(--muted); margin-bottom:36px; line-height:1.6; }
+.auth-tabs { display:flex; border-bottom:1.5px solid var(--border); margin-bottom:28px; }
+.auth-tab { background:none; border:none; font-family:var(--mono); font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); padding:0 0 12px; margin-right:24px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1.5px; transition:all 0.15s; }
+.auth-tab.active { color:var(--ink); border-bottom-color:var(--accent); }
+.auth-field { margin-bottom:16px; }
+.auth-field label { display:block; font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); margin-bottom:7px; font-weight:500; }
+.auth-field input { width:100%; font-family:var(--mono); font-size:13px; color:var(--ink); background:var(--paper2); border:1.5px solid var(--border); border-radius:var(--radius); padding:11px 14px; outline:none; transition:border-color 0.15s; }
+.auth-field input:focus { border-color:var(--ink); }
+.auth-field input::placeholder { color:var(--muted); }
+.auth-btn { width:100%; background:var(--ink); color:var(--paper); border:none; border-radius:var(--radius); font-family:var(--mono); font-size:13px; letter-spacing:0.06em; padding:13px; cursor:pointer; margin-top:8px; transition:background 0.15s, transform 0.1s ease; font-weight:500; }
+.auth-btn:hover { background:var(--accent); }
+.premium-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:rgba(232,76,30,0.12); color:var(--accent); font-weight:700; font-size:12px; }
+.auth-btn:active, .send-btn:active, .mode-btn:active, .new-chat-btn:active, .toggle-sidebar-btn:active { transform:translateY(1px); }
+.auth-btn:disabled { background:var(--border); color:var(--muted); cursor:not-allowed; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+.auth-error { background:#fff2f0; border:1.5px solid #fca9a0; border-radius:var(--radius); padding:10px 14px; font-size:12px; color:#8b1a00; margin-bottom:14px; display:none; }
+.auth-error.visible { display:block; }
+.auth-success { background:#edfaf2; border:1.5px solid #7fd6a8; border-radius:var(--radius); padding:10px 14px; font-size:12px; color:#1a6636; margin-bottom:14px; display:none; }
+.auth-success.visible { display:block; }
+.auth-divider { text-align:center; font-size:10px; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin:18px 0; position:relative; }
+.auth-divider::before,.auth-divider::after { content:''; position:absolute; top:50%; width:38%; height:1px; background:var(--border); }
+.auth-divider::before{left:0;} .auth-divider::after{right:0;}
+.auth-footer { margin-top:24px; font-size:11px; color:var(--muted); text-align:center; }
+.auth-footer a { color:var(--accent2); text-decoration:none; cursor:pointer; }
+.auth-footer a:hover { text-decoration:underline; }
+.google-btn { width:100%; background:#fff; color:#3c4043; border:1.5px solid #d4cfc4; border-radius:var(--radius); font-family:var(--mono); font-size:13px; padding:12px; cursor:pointer; margin-top:0; display:flex; align-items:center; justify-content:center; gap:10px; transition:background 0.15s, border-color 0.15s; font-weight:500; }
+.google-btn:hover { background:#f8f8f8; border-color:#bbb; }
+[data-theme="dark"] .google-btn { background:#2a2a2a; color:#e8e6e3; border-color:#3a3a3a; }
+[data-theme="dark"] .google-btn:hover { background:#333; }
+.google-btn svg { flex-shrink:0; }
+.email-check-status { font-size:11px; margin-top:5px; height:16px; display:flex; align-items:center; gap:5px; }
+.email-check-status.valid { color:#22c55e; }
+.email-check-status.invalid { color:#e84c1e; }
+.email-check-status.checking { color:var(--muted); }
+.strength-bar { display:flex; gap:4px; margin-top:6px; }
+.strength-seg { height:3px; flex:1; border-radius:2px; background:var(--border); transition:background 0.25s; }
+
+/* ── QUIZ ── */
+.quiz-mode-btn { background:var(--accent); color:var(--paper); border:none; border-radius:var(--radius); font-family:var(--mono); font-size:12px; padding:6px 12px; cursor:pointer; transition:all 0.15s; }
+.quiz-mode-btn:hover { background:var(--accent2); }
+.quiz-difficulty-btn { background:var(--paper2); color:var(--ink); border:1px solid var(--border); border-radius:20px; font-family:var(--mono); font-size:12px; padding:8px 16px; cursor:pointer; transition:all 0.15s; }
+.quiz-difficulty-btn:hover { background:var(--paper); border-color:var(--accent); color:var(--accent); }
+
+/* ── SETTINGS PANEL ── */
+#settings-panel { position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:200; display:none; align-items:center; justify-content:center; }
+.settings-card { background:var(--paper); border-radius:8px; padding:24px; max-width:500px; width:90%; max-height:80vh; overflow-y:auto; }
+.settings-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1.5px solid var(--border); padding-bottom:12px; }
+.settings-title { font-family:var(--display); font-size:18px; font-weight:600; margin:0; }
+.settings-close { background:none; border:none; font-size:20px; cursor:pointer; color:var(--muted); padding:0; width:28px; height:28px; display:flex; align-items:center; justify-content:center; }
+.settings-close:hover { color:var(--ink); }
+.settings-section { margin-bottom:20px; }
+.settings-section-title { font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:10px; }
+.settings-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--paper2); }
+.settings-row:last-child { border-bottom:none; }
+.settings-label { font-size:13px; color:var(--ink); }
+.settings-input { background:var(--paper2); border:1.5px solid var(--border); border-radius:var(--radius); padding:6px 10px; font-family:var(--mono); font-size:12px; color:var(--ink); outline:none; }
+.settings-input:focus { border-color:var(--accent); }
+.settings-select { background:var(--paper2); border:1.5px solid var(--border); border-radius:var(--radius); padding:6px 10px; font-family:var(--mono); font-size:12px; color:var(--ink); outline:none; }
+.settings-select:focus { border-color:var(--accent); }
+.settings-toggle { width:40px; height:22px; background:var(--border); border:none; border-radius:11px; cursor:pointer; position:relative; transition:background 0.2s; }
+.settings-toggle.active { background:var(--accent); }
+.settings-toggle::after { content:''; position:absolute; width:18px; height:18px; background:var(--paper); border-radius:50%; top:2px; left:2px; transition:left 0.2s; }
+.settings-toggle.active::after { left:20px; }
+.color-picker { display:flex; gap:8px; flex-wrap:wrap; }
+.color-swatch { width:32px; height:32px; border-radius:4px; border:2px solid transparent; cursor:pointer; transition:all 0.15s; }
+.color-swatch:hover { transform:scale(1.1); }
+.color-swatch.active { border-color:var(--ink); }
+
+@media(max-width:860px){
+  #app-wrapper { flex-direction: column; }
+  #chat-sidebar {
+    width: var(--sidebar-w);
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+    z-index: 200;
+    border-right: 1.5px solid var(--border);
+    background: var(--paper2);
+  }
+  #chat-sidebar.mobile-open {
+    transform: translateX(0);
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,0.18);
+  }
+  #chat-sidebar.collapsed {
+    transform: translateX(-100%);
+  }
+  #main-content { width: 100%; }
+  .messages, .input-area { padding-left: 16px; padding-right: 16px; }
+  .topbar-title { font-size: 13px; }
+  .topbar-right { gap: 6px; }
+  .quiz-mode-btn { font-size: 11px; padding: 4px 8px; }
+  .dark-toggle { font-size: 14px; width: 28px; height: 28px; }
+  .export-btn { font-size: 14px; width: 28px; height: 28px; }
+  .settings-btn { font-size: 14px; width: 28px; height: 28px; }
+  .input-row { gap: 8px; }
+  .input-row { flex-direction: column; align-items: stretch; }
+  .input-row > button, .input-row .input-wrap { width: 100%; }
+  .send-btn { width: 100%; height: 48px; font-size: 16px; }
+  .upload-btn { width: 100%; height: 44px; font-size: 16px; }
+  .input-wrap { flex: 1; }
+  textarea { font-size: 13px; padding: 12px 14px; }
+  .input-hint { font-size: 9px; }
+  .topbar { padding: 0 14px; }
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+  .topbar-left { gap: 8px; }
+  .auth-card { padding: 32px 24px; }
+  .auth-title { font-size: 22px; }
+  .auth-subtitle { font-size: 12px; }
+  .auth-field input { padding: 12px 14px; }
+  .auth-btn { padding: 12px; }
+  .welcome-symbol { font-size: 48px; }
+  .welcome h2 { font-size: 20px; }
+  .welcome-examples { gap: 6px; max-width: 400px; }
+  .welcome-chip { font-size: 10px; padding: 6px 12px; }
+  .sidebar-bottom { padding: 10px 14px; }
+  .user-row { gap: 8px; }
+  .user-avatar { width: 24px; height: 24px; font-size: 10px; }
+  .user-info { flex: 1; }
+  .user-name { font-size: 11px; }
+  .user-email { font-size: 9px; }
+  .logout-btn { font-size: 9px; padding: 2px 6px; }
+  .chat-item-title { font-size: 11px; }
+  .chat-item-icon { font-size: 12px; }
+  .chat-group-label { font-size: 8px; padding: 8px 8px 2px; }
+  .chat-item { padding: 6px 8px; }
+  .new-chat-btn { width: 28px; height: 28px; font-size: 18px; }
+  .logo { font-size: 16px; }
+  .logo-dot { width: 6px; height: 6px; }
+  .sidebar-top { padding: 12px 14px 10px; }
+  .toggle-sidebar-btn { width: 28px; height: 28px; font-size: 14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-symbol">&#8721;</div>
+    <div class="auth-title">Welcome to MathMind</div>
+    <div class="auth-subtitle">Sign in or create an account to start solving math problems.</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Sign in</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">Create account</button>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+    <div id="auth-success" class="auth-success"></div>
+    <div id="form-login">
+      <div class="auth-field"><label>Username</label><input type="text" id="login-username" placeholder="your username" onkeydown="authKey(event,'login')"></div>
+      <div class="auth-field"><label>Password</label><input type="password" id="login-password" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;" onkeydown="authKey(event,'login')"></div>
+      <button class="auth-btn" onclick="doLogin()">Sign in &rarr;</button>
+      <div class="auth-divider">or</div>
+      <button class="google-btn" onclick="doGoogleSignIn()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.1 0 5.8 1.1 8 2.9l6-6C34.5 3.1 29.6 1 24 1 14.8 1 7 6.7 3.7 14.6l7 5.4C12.5 13.8 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17z"/><path fill="#FBBC05" d="M10.7 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7-5.4C2 16.7 1 20.3 1 24s1 7.3 2.7 10l7-5.4z"/><path fill="#34A853" d="M24 47c5.6 0 10.3-1.9 13.7-5.1l-7.5-5.8c-1.9 1.3-4.3 2-6.2 2-6.2 0-11.5-4.3-13.3-10.1l-7 5.4C7 41.3 14.8 47 24 47z"/><path fill="none" d="M1 1h46v46H1z"/></svg>
+        Continue with Google
+      </button>
+      <div class="auth-footer">No account? <a onclick="switchTab('signup')">Create one free</a></div>
+    </div>
+    <div id="form-signup" style="display:none">
+      <div class="auth-field"><label>Username</label><input type="text" id="signup-username" placeholder="your username" onkeydown="authKey(event,'signup')"></div>
+      <div class="auth-field">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="you@example.com" onkeydown="authKey(event,'signup')" oninput="triggerEmailCheck(this.value)" onblur="triggerEmailCheck(this.value, true)">
+        <div class="email-check-status" id="email-check-status"></div>
+      </div>
+      <div class="auth-field">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="Min. 6 characters" oninput="updateStrength(this.value)" onkeydown="authKey(event,'signup')">
+        <div class="strength-bar"><div class="strength-seg" id="s1"></div><div class="strength-seg" id="s2"></div><div class="strength-seg" id="s3"></div><div class="strength-seg" id="s4"></div></div>
+      </div>
+      <button class="auth-btn" id="signup-submit-btn" onclick="doSignup()">Create account &rarr;</button>
+      <div class="auth-divider" id="signup-google-divider">or</div>
+      <button class="google-btn" id="signup-google-btn" onclick="doGoogleSignIn()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.1 0 5.8 1.1 8 2.9l6-6C34.5 3.1 29.6 1 24 1 14.8 1 7 6.7 3.7 14.6l7 5.4C12.5 13.8 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17z"/><path fill="#FBBC05" d="M10.7 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7-5.4C2 16.7 1 20.3 1 24s1 7.3 2.7 10l7-5.4z"/><path fill="#34A853" d="M24 47c5.6 0 10.3-1.9 13.7-5.1l-7.5-5.8c-1.9 1.3-4.3 2-6.2 2-6.2 0-11.5-4.3-13.3-10.1l-7 5.4C7 41.3 14.8 47 24 47z"/><path fill="none" d="M1 1h46v46H1z"/></svg>
+        Sign up with Google
+      </button>
+      <div id="signup-confirmation" style="display:none; margin-top:16px;">
+        <div class="auth-field"><label>Confirmation code</label><input type="text" id="signup-code" placeholder="Enter the 6-digit code" onkeydown="authKey(event,'confirm')"></div>
+        <p class="auth-subtitle" style="margin-top:-8px;margin-bottom:12px;">Code sent from <strong>developercosmos9@gmail.com</strong>.</p>
+        <button class="auth-btn" id="signup-confirm-btn" onclick="confirmSignup()">Confirm account &rarr;</button>
+        <div class="auth-divider"></div>
+        <div class="auth-footer">Need a new code? <a onclick="resendSignupCode()">Resend</a></div>
+      </div>
+      <div class="auth-divider"></div>
+      <div class="auth-footer">Already have an account? <a onclick="switchTab('login')">Sign in</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- APP WRAPPER -->
+<div id="app-wrapper">
+
+  <!-- CHAT HISTORY SIDEBAR -->
+  <div id="chat-sidebar">
+    <div class="sidebar-top">
+      <div class="logo"><div class="logo-dot"></div>MathMind</div>
+      <button class="new-chat-btn" onclick="newChat()" title="New chat">&#43;</button>
+    </div>
+    <div class="chat-list-scroll" id="chat-list"></div>
+    <div class="sidebar-bottom">
+      <div class="mode-switch-row">
+        <button class="mode-btn" id="mode-btn" onclick="toggleMode()" title="Switch to CoolAI mode">MathMind</button>
+        <div class="mode-note" id="mode-note">Casual chat mode for general questions.</div>
+      </div>
+      <div class="user-row">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="user-name-display"></div>
+          <div class="user-email" id="user-email-display"></div>
+          <div class="user-tokens" id="user-tokens-display"></div>
+        </div>
+        <button class="logout-btn" onclick="doLogout()">Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="main-content">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="toggle-sidebar-btn" onclick="toggleSidebar()" title="Toggle sidebar">&#9776;</button>
+        <div class="topbar-title" id="topbar-title">New chat</div>
+      </div>
+        <div id="admin-top-center" style="position:absolute;left:50%;transform:translateX(-50%);top:8px;">
+          <!-- admin pending requests button injected by JS -->
+        </div>
+<div class="topbar-right" style="display:flex;align-items:center;gap:10px;">
+  <button id="admin-requests-btn" style="display:none;padding:8px 16px;border-radius:6px;background:#2563eb;color:white;border:none;cursor:pointer;font-weight:bold;font-size:13px;" onclick="showAdminPaymentsFullscreen()" title="View pending payment requests">REQUESTS</button>
+  <button class="dark-toggle" onclick="toggleDark()" id="dark-btn" title="Toggle dark mode">☾</button>
+  <button class="export-btn" onclick="exportChat()" title="Export chat">📄 Export</button>
+  <button class="quiz-mode-btn" onclick="openQuizPanel()" id="quiz-mode-btn" title="Quiz Me mode">⚡ Quiz Me</button>
+  <button class="settings-btn" onclick="openSettings()" title="Settings">⚙️</button>
+  <button class="mode-btn" id="upgrade-btn" onclick="openUpgradePanel()" title="Upgrade to MathMind+">Upgrade</button>
+  <button class="profile-btn" onclick="openProfile()" title="Profile">👤</button>
+</div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcome">
+        <div class="welcome-symbol">&#8721;</div>
+        <h2>Ask me any math problem</h2>
+        <p>From basic arithmetic to advanced calculus and proofs &mdash; I&rsquo;ll solve it step by step.</p>
+        <div class="welcome-examples">
+          <button class="welcome-chip" onclick="chipLoad(this)">15% of 340</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">3x + 7 = 22</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">derivative of x&#179; sin(x)</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">2x&#178; &minus; 5x &minus; 3 = 0</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">&int; x&middot;sin(x) dx</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">eigenvalues of [[2,1],[1,2]]</button>
+          <button class="welcome-chip" onclick="chipLoad(this)">prove &radic;2 is irrational</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div id="image-preview-container"></div>
+      <div class="input-row">
+        <button id="uploadBtn" class="upload-btn" onclick="triggerImageUpload()" title="Upload image of problem">📷</button>
+        <input type="file" id="file-input" accept="image/*" onchange="handleImageUpload(event)">
+        <div class="input-wrap">
+          <textarea id="input" placeholder="Type a math problem or upload a photo…" rows="1"
+            onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        </div>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send">&#8593;</button>
+      </div>
+      <div class="input-hint"><kbd>Enter</kbd> to send • <kbd>Shift+Enter</kbd> for new line • <kbd>Ctrl+K</kbd> new chat • <kbd>Ctrl+/</kbd> quiz</div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ PANEL -->
+<div id="quiz-panel" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:center;justify-content:center;">
+  <div style="background:var(--paper);border-radius:8px;padding:24px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-family:var(--display);font-size:18px;margin:0;">Math Quiz</h3>
+      <button onclick="closeQuizPanel()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">&times;</button>
+    </div>
+    <div id="quiz-content">
+      <div style="text-align:center;margin-bottom:20px;">
+        <p style="color:var(--muted);margin-bottom:16px;">Choose a difficulty level:</p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button class="quiz-difficulty-btn">Easy</button>
+          <button class="quiz-difficulty-btn">Medium</button>
+          <button class="quiz-difficulty-btn">Hard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ PANEL -->
+<div id="quiz-panel" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:center;justify-content:center;">
+  <div style="background:var(--paper);border-radius:8px;padding:24px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-family:var(--display);font-size:18px;margin:0;">Math Quiz</h3>
+      <button onclick="closeQuizPanel()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">&times;</button>
+    </div>
+    <div id="quiz-content">
+      <div style="text-align:center;margin-bottom:20px;">
+        <p style="color:var(--muted);margin-bottom:16px;">Choose a difficulty level:</p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button class="quiz-difficulty-btn" onclick="startQuiz('easy')">Easy</button>
+          <button class="quiz-difficulty-btn" onclick="startQuiz('medium')">Medium</button>
+          <button class="quiz-difficulty-btn" onclick="startQuiz('hard')">Hard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;display:none;align-items:center;justify-content:center;">
+  <div class="settings-card">
+    <div class="settings-header">
+      <h3 class="settings-title">Settings</h3>
+      <button class="settings-close" onclick="closeSettings()">&times;</button>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Display</div>
+      <div class="settings-row">
+        <span class="settings-label">Font Size</span>
+        <select class="settings-select" id="font-size-select" onchange="applySetting('fontSize',this.value)">
+          <option value="small">Small (12px)</option>
+          <option value="medium" selected>Medium (13.5px)</option>
+          <option value="large">Large (15px)</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Message Timestamps</span>
+        <button class="settings-toggle active" id="timestamps-toggle" onclick="toggleSetting('showTimestamps',this)"></button>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Show Loading Progress</span>
+        <button class="settings-toggle active" id="progress-toggle" onclick="toggleSetting('showProgress',this)"></button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Colors</div>
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="settings-label" style="margin-bottom:8px;">Accent Color</span>
+        <div class="color-picker">
+          <div class="color-swatch active" style="background:#e84c1e;" onclick="changeAccentColor('#e84c1e')" title="Orange"></div>
+          <div class="color-swatch" style="background:#2563ff;" onclick="changeAccentColor('#2563ff')" title="Blue"></div>
+          <div class="color-swatch" style="background:#c9972b;" onclick="changeAccentColor('#c9972b')" title="Gold"></div>
+          <div class="color-swatch" style="background:#22c55e;" onclick="changeAccentColor('#22c55e')" title="Green"></div>
+          <div class="color-swatch" style="background:#f59e0b;" onclick="changeAccentColor('#f59e0b')" title="Amber"></div>
+          <div class="color-swatch" style="background:#ef4444;" onclick="changeAccentColor('#ef4444')" title="Red"></div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Math Display</div>
+      <div class="settings-row">
+        <span class="settings-label">Equation Rendering</span>
+        <select class="settings-select" id="equation-style-select" onchange="applySetting('equationStyle',this.value)">
+          <option value="inline" selected>Inline</option>
+          <option value="block">Block</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">API Configuration</div>
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="settings-label" style="margin-bottom:8px;">Groq API Key</span>
+        <input type="password" class="settings-input" id="api-key-input" placeholder="gsk_..." onchange="applySetting('apiKey',this.value)" style="width:100%;" />
+        <small style="color:var(--muted);margin-top:4px;font-size:10px;">Your API key is stored locally and never shared.</small>
+      </div>
+      <div class="settings-row" style="flex-direction:column;align-items:flex-start;">
+        <span class="settings-label" style="margin-bottom:8px;">Model</span>
+        <select class="settings-select" id="model-select" onchange="applySetting('model',this.value)" style="width:100%;">
+          <option value="llama-3.3-70b-versatile" selected>Llama 3.3 70B (Recommended)</option>
+          <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
+          <option value="llama-3.1-405b-reasoning">Llama 3.1 405B</option>
+        </select>
+      </div>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Data</div>
+      <div class="settings-row">
+        <button class="mode-btn" onclick="downloadAllChats()" style="flex:1;">Download All Chats</button>
+      </div>
+      <div class="settings-row">
+        <button class="mode-btn" style="flex:1;background:var(--paper3);color:var(--accent);" onclick="clearAllChats()">Clear All Chats</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="upgrade-popup" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:500;align-items:center;justify-content:center;">
+  <div style="background:var(--paper);border-radius:10px;padding:24px;max-width:420px;width:90%;box-shadow:0 20px 45px rgba(0,0,0,0.25);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div>
+        <h2 style="margin:0;font-family:var(--display);font-size:20px;">Request MathMind+ Approval</h2>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Submit your email and an admin will review your premium request.</p>
+      </div>
+      <button onclick="closeUpgradePopup()" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--muted);">&times;</button>
+    </div>
+    <div style="padding:18px;border:1px solid var(--border);border-radius:10px;background:var(--paper2);margin-bottom:18px;">
+      <p style="margin:0 0 10px;font-size:13px;color:var(--ink);">You have run out of tokens. Request MathMind+ approval to receive 1,000 tokens per day and the ability to send photos.</p>
+      <div style="margin-top:12px;padding:12px;background:var(--paper);border-left:3px solid var(--accent);border-radius:4px;font-size:12px;color:var(--muted);">
+        <strong>Admin Review:</strong> Your request will be reviewed by admins, and you will be notified when it is approved or declined.
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <input id="upgrade-email-only" placeholder="Enter your email for admin approval" style="flex:1;min-width:220px;padding:12px;border-radius:8px;border:1px solid var(--border);background:var(--paper);font-family:var(--mono);font-size:13px;" value="" />
+      <button onclick="requestAdminApprovalByEmail()" style="padding:12px 16px;border-radius:8px;border:1px solid var(--border);background:#2563eb;color:white;font-family:var(--mono);font-size:13px;cursor:pointer;">Request Admin Approval</button>
+    </div>
+  </div>
+</div>
+
+<div id="upgrade-page" class="upgrade-page">
+  <div class="upgrade-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h2>Upgrade to MathMind+</h2>
+        <p>Upgrade for $9.99 and unlock faster answers, premium tokens, image support, and a visible MathMind+ badge across the app.</p>
+      </div>
+      <button onclick="closeUpgradePanel()" style="background:none;border:none;font-size:28px;cursor:pointer;color:var(--muted);line-height:1;">&times;</button>
+    </div>
+    <div class="upgrade-features">
+      <div class="upgrade-feature"><strong>Faster responses</strong> Non-premium requests are delayed; premium users get instant priority processing.</div>
+      <div class="upgrade-feature"><strong>1000 tokens/day</strong> MathMind+ grants increased daily tokens for more math practice.</div>
+      <div class="upgrade-feature"><strong>Photo problem support</strong> Upload images of equations, graphs, and handwritten work.</div>
+      <div class="upgrade-feature"><strong>Premium badge</strong> Your account gets a visible MathMind+ badge in chat and profile.</div>
+    </div>
+    <div style="padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--paper2);margin-bottom:22px;">
+      <div id="upgrade-page-status"></div>
+      <div class="upgrade-note">Once approved, MathMind+ is activated immediately for this account.</div>
+    </div>
+    <div class="upgrade-actions">
+      <input id="upgrade-page-email" placeholder="Your email for approval" value="" />
+      <button onclick="requestAdminApprovalByEmail()">Request Approval</button>
+      <a href="https://cash.app/$KaramMoubarak" target="_blank" rel="noreferrer" class="cashapp-btn">Pay $9.99 via Cash App</a>
+    </div>
+    <div id="upgrade-page-error" style="color:#8b1a00;font-size:13px;margin-top:12px;display:none;"></div>
+    <div id="upgrade-page-success" style="color:#1a6636;font-size:13px;margin-top:12px;display:none;"></div>
+  </div>
+</div>
+
+<script>
+console.log('Script loading...');
+const SYSTEM_PROMPT = `You are MathMind, an expert AI math tutor. Solve ALL math problems with full working shown.
+ALWAYS respond in HTML using exactly these elements:
+<p class="section-heading">Problem</p> — restate the problem
+<p class="section-heading">Solution</p> followed by <div class="solution-block"> with numbered steps:
+<div class="step-row"><div class="step-num">1.</div><div class="step-content">text <span class="step-math">expression</span><div class="step-explain">Why: reason</div></div></div>
+End with: <div class="answer-box"><span class="answer-label">Answer</span><span class="answer-value">result</span></div>
+Optionally add <p class="section-heading">Insight</p> with a note. Always use <span class="step-math"> for all math. Never plain text.
+
+GRAPHING: If the problem involves a function, equation, or anything that can be plotted (e.g. y=x^2, sin(x), a line, a parabola), add this EXACTLY after the answer-box:
+<div class="graph-block" data-expr="EXPR" data-xmin="-10" data-xmax="10"></div>
+Replace EXPR with the JavaScript math expression (use Math.sin, Math.cos, Math.sqrt, Math.PI, ** for powers, x as variable). Example: Math.sin(x), x**2 - 3*x + 2, 2*x + 1. Only add graph when there is a clear plottable function of x.`;
+
+const COOLAI_PROMPT = `You are CoolAI, a friendly general-purpose AI assistant. Answer casual questions clearly and conversationally. You can chat about everyday topics, explain things simply, and help with general knowledge or light conversation. Keep responses helpful, relaxed, and easy to follow.`;
+const USERS_KEY   = 'mathmind_users';
+const SESSION_KEY = 'mathmind_session';
+const CHATS_KEY   = 'mathmind_chats';
+const MODE_KEY    = 'mathmind_mode';
+const SETTINGS_KEY = 'mathmind_settings';
+const STARTING_TOKENS = 500;
+const TOKEN_BATCH_WORDS = 17;
+const TOKEN_BATCH_COST = 3;
+const TOKEN_REFRESH_INTERVAL = 24 * 60 * 60 * 1000;
+const PREMIUM_DAILY_TOKENS = 1000;
+
+let currentSession   = null;
+let currentChatId    = null;
+let isThinking       = false;
+let sidebarOpen      = true;
+let inMemoryMessages = {};
+let pendingImageData = null;
+let pendingSignupState = null;
+let isMathMind       = localStorage.getItem(MODE_KEY) !== 'cool';
+let appSettings      = {};
+let currentApiKey    = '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';
+let currentModel     = 'llama-3.3-70b-versatile';
+
+
+/* ── UTILS ── */
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function groupLabel(ts){
+  const d=Math.floor((Date.now()-ts)/86400000);
+  if(d===0)return'Today'; if(d===1)return'Yesterday';
+  if(d<7)return'This week'; if(d<30)return'This month'; return'Older';
+}
+function formatTime(ts){
+  const d = new Date(ts);
+  return d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
+}
+
+async function copyMessage(btn){
+  const bubble = btn.closest('.msg-bubble');
+  const text = bubble.textContent || bubble.innerText;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = '✅';
+    setTimeout(() => btn.textContent = '📋', 1000);
+  } catch (err) {
+    console.error('Failed to copy: ', err);
+    btn.textContent = '❌';
+    setTimeout(() => btn.textContent = '📋', 1000);
+  }
+}
+
+function exportChat(){
+  if(!currentChatId || !inMemoryMessages[currentChatId]) return;
+  const messages = inMemoryMessages[currentChatId];
+  const modeName = isMathMind ? 'MathMind' : 'CoolAI';
+  let text = `${modeName} Chat Export - ${new Date().toLocaleString()}\n\n`;
+  messages.forEach(m => {
+    const content = m.text || m.html.replace(/<[^>]+>/g, '');
+    text += `${m.role === 'user' ? 'You' : modeName}: ${content}\n\n`;
+  });
+  
+  // Create text download
+  const blob = new Blob([text], {type: 'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mathmind-chat-${Date.now()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  
+  // For PDF, using jsPDF
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(10);
+  const lines = doc.splitTextToSize(text, 180);
+  let y = 10;
+  lines.forEach(line => {
+    if (y > 280) {
+      doc.addPage();
+      y = 10;
+    }
+    doc.text(line, 10, y);
+    y += 5;
+  });
+  doc.save(`mathmind-chat-${Date.now()}.pdf`);
+}
+
+/* ── CHAT STORAGE ── */
+function chatsKey(){ return CHATS_KEY+'_'+(currentSession?.email||'anon')+'_'+(isMathMind ? 'mathmind' : 'coolai'); }
+function loadChats(){ try{return JSON.parse(localStorage.getItem(chatsKey())||'[]');}catch{return[];} }
+function saveChats(c){ localStorage.setItem(chatsKey(),JSON.stringify(c)); }
+function getChat(id){ return loadChats().find(c=>c.id===id)||null; }
+
+function saveChatMessages(id,messages,title){
+  const chats=loadChats(), idx=chats.findIndex(c=>c.id===id);
+  if(idx>=0){ chats[idx].messages=messages; chats[idx].updatedAt=Date.now(); if(title)chats[idx].title=title; saveChats(chats); }
+}
+
+function createNewChatRecord(){
+  const chats=loadChats();
+  const chat={id:uid(),title:'New chat',messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+  chats.unshift(chat); saveChats(chats); return chat;
+}
+
+function deleteChatRecord(id){ saveChats(loadChats().filter(c=>c.id!==id)); }
+function renameChatRecord(id,title){ const chats=loadChats(),idx=chats.findIndex(c=>c.id===id); if(idx>=0){chats[idx].title=title;saveChats(chats);} }
+
+/* ── CHAT LIST RENDER ── */
+function renderChatList(){
+  const listEl=document.getElementById('chat-list');
+  const chats=loadChats();
+  listEl.innerHTML='';
+  if(!chats.length){
+    listEl.innerHTML='<div style="padding:24px 12px;font-size:11px;color:var(--muted);text-align:center">No chats yet.<br>Click + to start one!</div>';
+    return;
+  }
+  const ORDER=['Today','Yesterday','This week','This month','Older'];
+  const groups={};
+  chats.forEach(c=>{ const g=groupLabel(c.updatedAt); if(!groups[g])groups[g]=[]; groups[g].push(c); });
+  ORDER.forEach(label=>{
+    if(!groups[label])return;
+    const wrap=document.createElement('div');
+    wrap.innerHTML=`<div class="chat-group-label">${label}</div>`;
+    groups[label].forEach(chat=>{
+      const item=document.createElement('div');
+      item.className='chat-item'+(chat.id===currentChatId?' active':'');
+      item.dataset.id=chat.id;
+      item.innerHTML=`
+        <span class="chat-item-icon">&#9654;</span>
+        <span class="chat-item-title" title="${escapeHtml(chat.title)}">${escapeHtml(chat.title)}</span>
+        <span class="chat-item-actions">
+          <button class="chat-action-btn" title="Rename" onclick="startRename('${chat.id}',event)">&#9998;</button>
+          <button class="chat-action-btn" title="Delete" onclick="deleteChat('${chat.id}',event)">&#10005;</button>
+        </span>`;
+      item.addEventListener('click',()=>switchChat(chat.id));
+      wrap.appendChild(item);
+    });
+    listEl.appendChild(wrap);
+  });
+}
+
+function startRename(id,e){
+  e.stopPropagation();
+  const item=document.querySelector(`.chat-item[data-id="${id}"]`);
+  if(!item)return;
+  const titleSpan=item.querySelector('.chat-item-title');
+  const inp=document.createElement('input');
+  inp.className='rename-input'; inp.value=titleSpan.textContent;
+  inp.onclick=e2=>e2.stopPropagation();
+  inp.onkeydown=e2=>{ if(e2.key==='Enter')finishRename(id,inp.value.trim()); if(e2.key==='Escape')renderChatList(); };
+  inp.onblur=()=>finishRename(id,inp.value.trim());
+  titleSpan.replaceWith(inp); inp.focus(); inp.select();
+}
+
+function finishRename(id,title){
+  if(!title)title='Untitled';
+  renameChatRecord(id,title);
+  if(id===currentChatId)document.getElementById('topbar-title').textContent=title;
+  renderChatList();
+}
+
+function deleteChat(id,e){
+  e.stopPropagation();
+  deleteChatRecord(id);
+  if(id===currentChatId){
+    const remaining=loadChats();
+    if(remaining.length)switchChat(remaining[0].id); else newChat();
+  } else renderChatList();
+}
+
+/* ── CHAT SWITCHING ── */
+function newChat(){
+  const chat=createNewChatRecord();
+  currentChatId=chat.id;
+  inMemoryMessages[currentChatId]=[];
+  renderMessages([]);
+  document.getElementById('topbar-title').textContent='New chat';
+  renderChatList();
+  document.getElementById('input').focus();
+}
+
+function switchChat(id){
+  if(id===currentChatId)return;
+  currentChatId=id;
+  const chat=getChat(id); if(!chat)return;
+  if(!inMemoryMessages[id])inMemoryMessages[id]=chat.messages||[];
+  document.getElementById('topbar-title').textContent=chat.title;
+  renderMessages(inMemoryMessages[id]);
+  renderChatList();
+  document.getElementById('input').focus();
+  if(isMobile()) closeSidebar();
+}
+
+function welcomeHTML(){
+  if(isMathMind){
+    return `<div class="welcome" id="welcome">
+      <div class="welcome-symbol">&#8721;</div>
+      <h2>Ask me any math problem</h2>
+      <p>From basic arithmetic to advanced calculus and proofs &mdash; I&rsquo;ll solve it step by step.</p>
+      <div class="welcome-examples">
+        <button class="welcome-chip" onclick="chipLoad(this)">15% of 340</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">3x + 7 = 22</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">derivative of x&#179; sin(x)</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">2x&#178; &minus; 5x &minus; 3 = 0</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">&int; x&middot;sin(x) dx</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">eigenvalues of [[2,1],[1,2]]</button>
+        <button class="welcome-chip" onclick="chipLoad(this)">prove &radic;2 is irrational</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="welcome" id="welcome">
+    <div class="welcome-symbol">&#8721;</div>
+    <h2>Welcome to Coolai ask a question</h2>
+    <p>i can anwser simple questions like why is the sky blue or what makes green</p>
+  </div>`;
+}
+
+function renderMessages(msgs){
+  const el=document.getElementById('messages');
+  if(!msgs.length){ el.innerHTML=welcomeHTML(); return; }
+  el.innerHTML='';
+  msgs.forEach(m=>{
+    const ts = appSettings.showTimestamps && m.timestamp ? `<span style="font-size:10px;color:var(--muted);margin-left:8px;">${formatTime(m.timestamp)}</span>` : '';
+    const senderLabel = m.role==='user' ? 'You' : (isMathMind ? 'MathMind' : 'CoolAI');
+    const imgTag = m.imgSrc ? `<img class="msg-image" src="${m.imgSrc}">` : '';
+    const copyBtn = m.role === 'ai' ? '<button class="copy-btn" onclick="copyMessage(this)" title="Copy to clipboard">📋</button>' : '';
+    const div=document.createElement('div');
+    div.className=`message ${m.role}`; div.style.animation='none'; div.style.opacity='1';
+    div.innerHTML=`<div class="msg-label">${senderLabel}${ts}</div><div class="msg-bubble">${imgTag}${m.html}${copyBtn}</div>`;
+    el.appendChild(div);
+    if(m.role==='ai') processGraphBlocks(div.querySelector('.msg-bubble'));
+  });
+  el.scrollTop=el.scrollHeight;
+}
+
+/* ── MESSAGE DOM ── */
+function appendMessageDOM(role,html,animate=true,imgSrc){
+  const welcome=document.getElementById('welcome'); if(welcome)welcome.remove();
+  const el=document.getElementById('messages');
+  const div=document.createElement('div');
+  div.className=`message ${role}`;
+  if(!animate){div.style.animation='none';div.style.opacity='1';}
+  const imgTag = imgSrc ? `<img class="msg-image" src="${imgSrc}">` : '';
+  const copyBtn = role === 'ai' ? '<button class="copy-btn" onclick="copyMessage(this)" title="Copy to clipboard">📋</button>' : '';
+  const senderLabel = role==='user' ? 'You' : (isMathMind ? 'MathMind' : 'CoolAI');
+  const timestamp = appSettings.showTimestamps ? `<span style="font-size:10px;color:var(--muted);margin-left:8px;">${formatTime(Date.now())}</span>` : '';
+  div.innerHTML=`<div class="msg-label">${senderLabel}${timestamp}</div><div class="msg-bubble">${imgTag}${html}${copyBtn}</div>`;
+  el.appendChild(div);
+  if(role==='ai') processGraphBlocks(div.querySelector('.msg-bubble'));
+  el.scrollTop=el.scrollHeight;
+}
+
+function appendMessage(role,html,rawText,imgSrc){
+  appendMessageDOM(role,html,true,imgSrc);
+  if(!inMemoryMessages[currentChatId])inMemoryMessages[currentChatId]=[];
+  const timestamp = Date.now();
+  inMemoryMessages[currentChatId].push({role,html,text:rawText||'',imgSrc:imgSrc||'',timestamp});
+  const chat=getChat(currentChatId);
+  if(chat&&chat.title==='New chat'&&role==='user'&&rawText){
+    const t=rawText.slice(0,46)+(rawText.length>46?'…':'');
+    renameChatRecord(currentChatId,t);
+    document.getElementById('topbar-title').textContent=t;
+  }
+  saveChatMessages(currentChatId,inMemoryMessages[currentChatId]);
+  renderChatList();
+}
+
+function showThinking(){
+  const el=document.getElementById('messages');
+  const div=document.createElement('div');
+  div.className='message ai'; div.id='thinking';
+  const modeName = isMathMind ? 'MathMind' : 'CoolAI';
+  const progressBar = appSettings.showProgress !== false ? `<div class="thinking-progress"><div class="progress-bar"><div class="progress-fill"></div></div></div>` : '';
+  div.innerHTML=`<div class="msg-label">${modeName}</div><div class="thinking-indicator"><div class="thinking-dots"><span></span><span></span><span></span></div><span>Working through the problem&hellip;</span></div>${progressBar}`;
+  el.appendChild(div); el.scrollTop=el.scrollHeight;
+}
+function removeThinking(){ const t=document.getElementById('thinking'); if(t)t.remove(); }
+
+/* ── SETTINGS ── */
+function loadSettings(){
+  try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}');}catch{return{};}
+}
+function saveSettings(){
+  localStorage.setItem(SETTINGS_KEY,JSON.stringify(appSettings));
+}
+function openSettings(){
+  appSettings = loadSettings();
+  document.getElementById('settings-panel').style.display='flex';
+  const apiKeyInput = document.getElementById('api-key-input');
+  if(apiKeyInput) apiKeyInput.value = appSettings.apiKey || '';
+  const modelSelect = document.getElementById('model-select');
+  if(modelSelect) modelSelect.value = appSettings.model || 'llama-3.3-70b-versatile';
+  const fontSizeSelect = document.getElementById('font-size-select');
+  if(fontSizeSelect) fontSizeSelect.value = appSettings.fontSize || 'medium';
+  const equationStyleSelect = document.getElementById('equation-style-select');
+  if(equationStyleSelect) equationStyleSelect.value = appSettings.equationStyle || 'inline';
+  const tsToggle = document.getElementById('timestamps-toggle');
+  if(tsToggle) tsToggle.classList.toggle('active', appSettings.showTimestamps !== false);
+  const progToggle = document.getElementById('progress-toggle');
+  if(progToggle) progToggle.classList.toggle('active', appSettings.showProgress !== false);
+}
+function openProfile(){
+  if(!currentSession) return;
+  const profilePanel = document.getElementById('profile-panel');
+  if(!profilePanel){
+    const panel = document.createElement('div');
+    panel.id = 'profile-panel';
+    panel.style = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:300;display:flex;align-items:center;justify-content:center;';
+    panel.innerHTML = `
+      <div style="background:var(--paper);border-radius:8px;padding:24px;max-width:400px;width:90%;max-height:80vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;border-bottom:1.5px solid var(--border);padding-bottom:12px;">
+          <h3 style="font-family:var(--display);font-size:18px;margin:0;">Profile</h3>
+          <button onclick="closeProfile()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);">&times;</button>
+        </div>
+        <div id="profile-content"></div>
+      </div>
+    `;
+    document.body.appendChild(panel);
+  }
+  updateProfileContent();
+  profilePanel.style.display = 'flex';
+}
+
+function closeProfile(){
+  const panel = document.getElementById('profile-panel');
+  if(panel) panel.style.display = 'none';
+}
+
+function updateProfileContent(){
+  if(!currentSession) return;
+  const content = document.getElementById('profile-content');
+  if(!content) return;
+  const nextRefresh = currentSession.unlimitedTokens ? 'Never' : new Date((currentSession.lastTokenRefresh||Date.now()) + TOKEN_REFRESH_INTERVAL).toLocaleString();
+  let status = '';
+  if(currentSession.unlimitedTokens) status = 'Unlimited';
+  else if(currentSession.isPremium) status = `${currentSession.tokens} tokens (Premium daily: ${currentSession.premiumDailyTokens||PREMIUM_DAILY_TOKENS})`;
+  else status = `${currentSession.tokens} tokens`;
+  const tokenHistory = (currentSession.tokenHistory || []).slice(0,5);
+  const requestHistory = (currentSession.requestHistory || []).slice(0,5);
+  const tokenHistoryHtml = tokenHistory.length ? tokenHistory.map(ev => `
+      <div style="padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;">
+        <div style="font-size:13px;font-weight:bold;">${escapeHtml(ev.action)} ${ev.amount > 0 ? '+'+ev.amount : ev.amount} tokens</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${escapeHtml(ev.notes || 'Activity')}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">${new Date(ev.timestamp).toLocaleString()}</div>
+      </div>`).join('') : '<div style="color:var(--muted);font-size:13px;">No recent token activity.</div>';
+  const requestHistoryHtml = requestHistory.length ? requestHistory.map(ev => `
+      <div style="padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;">
+        <div style="font-size:13px;font-weight:bold;">${escapeHtml(ev.status)} ${escapeHtml(ev.method || '')}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${escapeHtml(ev.notes || '')}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">${new Date(ev.timestamp).toLocaleString()}</div>
+      </div>`).join('') : '<div style="color:var(--muted);font-size:13px;">No request history.</div>';
+  content.innerHTML = `
+    <div style="margin-bottom:16px;">
+      <strong>Name:</strong> ${escapeHtml(currentSession.name)}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Email:</strong> ${escapeHtml(currentSession.email)}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Token Status:</strong> ${status}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Next Refresh:</strong> ${nextRefresh}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Can send photos:</strong> ${currentSession.canSendPhotos || currentSession.unlimitedTokens ? 'Yes' : 'No'}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Account Type:</strong> ${currentSession.unlimitedTokens ? 'Demo (Unlimited)' : (currentSession.isPremium ? 'MathMind+ (Premium)' : 'Standard')}
+      ${currentSession.isPremium ? '<span class="premium-badge">MathMind+</span>' : ''}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Last Payment Status:</strong> ${currentSession.lastPaymentStatus || 'none'}
+      ${currentSession.lastPaymentStatus === 'pending' ? '<div style="margin-top:8px;font-size:12px;color:var(--muted);">Payment awaiting verification by admin.</div>' : ''}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Recent Token Activity:</strong>
+      ${tokenHistoryHtml}
+    </div>
+    <div style="margin-bottom:16px;">
+      <strong>Request History:</strong>
+      ${requestHistoryHtml}
+    </div>
+    ${!currentSession.isPremium ? `
+      <div style="margin-bottom:16px;">
+        <button onclick="openUpgradePanel()" style="padding:10px 14px;border-radius:8px;background:var(--accent);color:var(--paper);border:none;cursor:pointer;font-family:var(--mono);">Upgrade to MathMind+</button>
+      </div>
+    ` : ''}
+    ${(currentSession.isAdmin) ? `
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+        <button onclick="openAdminPayments()" style="padding:8px 12px;border-radius:6px;background:var(--accent);color:var(--paper);border:none;cursor:pointer;">Admin: Review Payments</button>
+      </div>
+    ` : ''}
+  `;
+}
+function applySetting(key,value){
+  appSettings[key] = value;
+  saveSettings();
+  if(key === 'apiKey') currentApiKey = value || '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';
+  if(key === 'model') currentModel = value;
+  if(key === 'fontSize') applyFontSize(value);
+  if(key === 'equationStyle') applyEquationStyle(value);
+}
+function toggleSetting(key,btn){
+  appSettings[key] = !appSettings[key];
+  saveSettings();
+  btn.classList.toggle('active', appSettings[key] !== false);
+  if(key === 'showTimestamps') renderMessages(inMemoryMessages[currentChatId]||[]);
+}
+function changeAccentColor(color){
+  document.documentElement.style.setProperty('--accent', color);
+  appSettings.accentColor = color;
+  saveSettings();
+  document.querySelectorAll('.color-swatch').forEach(s=>s.classList.remove('active'));
+  event.target.classList.add('active');
+}
+function applyFontSize(size){
+  const sizes = {small:'12px', medium:'13.5px', large:'15px'};
+  document.querySelectorAll('textarea,.msg-bubble,.step-content,.section-heading').forEach(el=>{
+    el.style.fontSize = sizes[size] || sizes['medium'];
+  });
+}
+function applyEquationStyle(style){
+  document.querySelectorAll('.step-math').forEach(el=>{
+    el.style.display = style === 'block' ? 'block' : 'inline-block';
+  });
+}
+function downloadAllChats(){
+  const allChats = loadChats();
+  const json = JSON.stringify(allChats, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mathmind-backup-${Date.now()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function clearAllChats(){
+  if(confirm('Are you sure? This will delete all chats.')){
+    saveChats([]);
+    currentChatId = null;
+    inMemoryMessages = {};
+    newChat();
+    closeSettings();
+  }
+}
+
+/* ── INPUT ── */
+function autoResize(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,160)+'px'; }
+function handleKey(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+function chipLoad(btn){ const i=document.getElementById('input'); i.value=btn.textContent; autoResize(i); i.focus(); }
+
+async function sendMessage(){
+  const inputEl=document.getElementById('input'), sendBtn=document.getElementById('sendBtn');
+  const text=inputEl.value.trim();
+  if((!text && !pendingImageData)||isThinking)return;
+  const predictedCost = currentSession ? getTokenCost(text || '') : 0;
+  if(currentSession && !currentSession.unlimitedTokens && predictedCost > currentSession.tokens){
+    // allow premium users to send photos even if tokens are low
+    if(pendingImageData && currentSession.isPremium){
+      // allow a photo-only message for premium users
+    } else {
+      showUpgradePopup();
+      return;
+    }
+  }
+  if(!currentChatId)newChat();
+  isThinking=true; sendBtn.disabled=true;
+
+  const imgData = pendingImageData;
+  pendingImageData = null;
+  renderImagePreview();
+
+  inputEl.value=''; autoResize(inputEl);
+  const displayText = text || '(image uploaded)';
+  appendMessage('user', escapeHtml(displayText), displayText, imgData?.previewUrl||'');
+  showThinking();
+
+  const history=(inMemoryMessages[currentChatId]||[]).slice(0,-1).map(m=>({
+    role:m.role==='ai'?'assistant':'user',
+    content:m.text||m.html.replace(/<[^>]+>/g,'')
+  }));
+
+  const groqMessages = [
+    {role:'system', content: isMathMind ? SYSTEM_PROMPT : COOLAI_PROMPT},
+    ...history,
+    {role:'user', content:text||(imgData?'Please solve the math problem shown in this image.':'')}
+  ];
+
+  const apiKey = appSettings.apiKey || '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';
+  const model = appSettings.model || 'llama-3.3-70b-versatile';
+  const progressShown = appSettings.showProgress !== false;
+  const responseDelay = (currentSession && currentSession.isPremium) ? 0 : 2000;
+  if(responseDelay){ await new Promise(resolve => setTimeout(resolve, responseDelay)); }
+
+  try{
+    const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Authorization':'Bearer ' + apiKey
+      },
+      body:JSON.stringify({model:model,messages:groqMessages,max_tokens:1500,temperature:0.7})
+    });
+    const data=await res.json();
+    removeThinking();
+    if(data.error){ 
+      appendMessage('ai',`<div class="error-bubble">&#9888; ${escapeHtml(data.error.message)}</div>`,''); 
+    } else {
+      const c=data.choices?.[0]?.message?.content||'';
+      const answerText = c.replace(/<[^>]+>/g,'').trim();
+      const totalWords = (text || '') + ' ' + answerText;
+      const totalCost = currentSession && !currentSession.unlimitedTokens ? getTokenCost(totalWords) : 0;
+      if(currentSession && !currentSession.unlimitedTokens){ currentSession.tokens -= totalCost; if(currentSession.tokens < 0) currentSession.tokens = 0; recordTokenUsage('Usage', -totalCost, 'Chat request'); saveCurrentUser(); updateUserTokensDisplay(); }
+      const tokenUsage = currentSession?.unlimitedTokens ? '' : `<div style="font-size:10px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">Tokens used: ${totalCost}</div>`;
+      appendMessage('ai',c+tokenUsage,c.replace(/<[^>]+>/g,'').trim());
+    }
+  }catch(err){
+    removeThinking();
+    appendMessage('ai','<div class="error-bubble">&#9888; Connection error. Please try again.</div>','');
+  }
+  isThinking=false; sendBtn.disabled=false; inputEl.focus();
+}
+
+/* ── SIDEBAR TOGGLE ── */
+function updateModeUI(){
+  const modeBtn = document.getElementById('mode-btn');
+  const exportBtn = document.getElementById('export-btn');
+  const quizBtn = document.getElementById('quiz-mode-btn');
+  if(modeBtn){
+    const modeName = isMathMind ? 'MathMind' : 'CoolAI';
+    modeBtn.textContent = modeName;
+    modeBtn.title = isMathMind ? 'Switch to CoolAI mode' : 'Switch to MathMind mode';
+  }
+  const modeNote = document.getElementById('mode-note');
+  if(modeNote) modeNote.textContent = isMathMind ? 'MathMind is for step-by-step math problem solving.' : 'CoolAI is for casual questions and general chat.';
+  const logo = document.querySelector('.logo');
+  if(logo) logo.innerHTML = `<div class="logo-dot"></div>${isMathMind ? 'MathMind' : 'CoolAI'}`;
+  if(exportBtn) exportBtn.style.display = isMathMind ? 'inline-flex' : 'none';
+  if(quizBtn) quizBtn.style.display = isMathMind ? 'inline-flex' : 'none';
+  const topbarTitle = document.getElementById('topbar-title');
+  if(topbarTitle){
+    const currentChat = currentChatId ? getChat(currentChatId) : null;
+    if(currentChat && currentChat.title && currentChat.title !== 'New chat'){
+      topbarTitle.textContent = currentChat.title;
+    } else {
+      topbarTitle.textContent = isMathMind ? 'New chat' : 'CoolAI - Ask me a question';
+    }
+  }
+}
+
+function toggleMode(){
+  isMathMind = !isMathMind;
+  localStorage.setItem(MODE_KEY, isMathMind ? 'mathmind' : 'cool');
+  currentChatId = null;
+  inMemoryMessages = {};
+  updateModeUI();
+  const chats = loadChats();
+  if(chats.length){
+    currentChatId = chats[0].id;
+    inMemoryMessages[currentChatId] = chats[0].messages||[];
+    renderMessages(inMemoryMessages[currentChatId]);
+  } else {
+    newChat();
+  }
+  renderChatList();
+}
+
+function isMobile(){ return window.innerWidth <= 860; }
+function openSidebar(){
+  sidebarOpen = true;
+  const sidebar = document.getElementById('chat-sidebar');
+  sidebar.classList.add('mobile-open');
+  sidebar.classList.remove('collapsed');
+}
+function closeSidebar(){
+  sidebarOpen = false;
+  const sidebar = document.getElementById('chat-sidebar');
+  sidebar.classList.remove('mobile-open');
+  sidebar.classList.add('collapsed');
+}
+function toggleSidebar(){
+  if(isMobile()){
+    sidebarOpen ? closeSidebar() : openSidebar();
+  } else {
+    sidebarOpen = !sidebarOpen;
+    document.getElementById('chat-sidebar').classList.toggle('collapsed', !sidebarOpen);
+  }
+}
+
+/* ── DARK MODE ── */
+function toggleDark(){
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+  document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('dark-btn').textContent = isDark ? '☾' : '☀';
+  localStorage.setItem('mathmind_theme', isDark ? 'light' : 'dark');
+  // re-render any graphs for new theme
+  document.querySelectorAll('.graph-container[data-rendered]').forEach(el => {
+    const expr = el.dataset.expr;
+    const xmin = parseFloat(el.dataset.xmin||'-10');
+    const xmax = parseFloat(el.dataset.xmax||'10');
+    renderGraph(el, expr, xmin, xmax);
+  });
+}
+
+/* ── IMAGE UPLOAD ── */
+function handleImageUpload(event){
+  // Only allow image upload for premium / unlimited users
+  if(!currentSession || !(currentSession.unlimitedTokens || currentSession.isPremium || currentSession.canSendPhotos)){
+    showUpgradePopup();
+    event.target.value = '';
+    return;
+  }
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    const base64 = dataUrl.split(',')[1];
+    pendingImageData = { base64, mimeType: file.type, previewUrl: dataUrl, name: file.name };
+    renderImagePreview();
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+function renderImagePreview(){
+  const c = document.getElementById('image-preview-container');
+  if(!pendingImageData){ c.innerHTML=''; return; }
+  c.innerHTML = `<div class="image-preview-row">
+    <img class="image-preview-thumb" src="${pendingImageData.previewUrl}">
+    <span class="image-preview-name">${escapeHtml(pendingImageData.name)}</span>
+    <button class="image-preview-remove" onclick="clearImage()" title="Remove">✕</button>
+  </div>`;
+}
+
+function clearImage(){
+  pendingImageData = null;
+  renderImagePreview();
+}
+
+/* ── GRAPH RENDERING ── */
+function renderGraph(container, expr, xmin, xmax){
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+  const xs=[], ys=[];
+  const steps=300;
+  for(let i=0;i<=steps;i++){
+    const x=xmin+(xmax-xmin)*i/steps;
+    xs.push(x);
+    try{ ys.push(eval(expr)); } catch{ ys.push(null); }
+  }
+  Plotly.newPlot(container, [{
+    x:xs, y:ys, type:'scatter', mode:'lines',
+    line:{color:'var(--accent,#e84c1e)', width:2.5},
+    hovertemplate:'x: %{x:.3f}<br>y: %{y:.3f}<extra></extra>'
+  }],{
+    margin:{l:42,r:12,t:12,b:36},
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+    font:{family:'DM Mono, monospace', size:11, color: isDark?'#6b6660':'#8a8578'},
+    xaxis:{gridcolor: isDark?'#2e2e2e':'#d4cfc4', zerolinecolor: isDark?'#444':'#bbb', zeroline:true},
+    yaxis:{gridcolor: isDark?'#2e2e2e':'#d4cfc4', zerolinecolor: isDark?'#444':'#bbb', zeroline:true},
+    showlegend:false
+  },{responsive:true, displayModeBar:false});
+  container.dataset.rendered='1';
+  container.dataset.expr=expr;
+  container.dataset.xmin=xmin;
+  container.dataset.xmax=xmax;
+}
+
+function processGraphBlocks(bubbleEl){
+  bubbleEl.querySelectorAll('.graph-block[data-expr]').forEach(block => {
+    const expr = block.getAttribute('data-expr');
+    const xmin = parseFloat(block.getAttribute('data-xmin')||'-10');
+    const xmax = parseFloat(block.getAttribute('data-xmax')||'10');
+    if(!expr) return;
+    block.innerHTML=`
+      <div class="graph-header">
+        <span class="graph-title">Graph · f(x) = ${escapeHtml(expr)}</span>
+        <span style="font-size:10px;color:var(--muted)">[${xmin}, ${xmax}]</span>
+      </div>
+      <div class="graph-container"></div>`;
+    const container = block.querySelector('.graph-container');
+    setTimeout(()=>renderGraph(container, expr, xmin, xmax), 50);
+  });
+}
+
+/* ── AUTH ── */
+function getUsers(){ try{return JSON.parse(localStorage.getItem(USERS_KEY)||'{}');}catch{return{};} }
+function saveUsers(u){ localStorage.setItem(USERS_KEY,JSON.stringify(u)); }
+function setSession(u){ localStorage.setItem(SESSION_KEY,JSON.stringify({
+  email:u.email,
+  name:u.name,
+  tokens:u.tokens||STARTING_TOKENS,
+  unlimitedTokens:u.unlimitedTokens || false,
+  isAdmin:u.isAdmin || false,
+  isPremium:u.isPremium || false,
+  canSendPhotos:u.canSendPhotos || false,
+  lastPaymentStatus:u.lastPaymentStatus || null,
+  premiumDailyTokens:u.premiumDailyTokens || null,
+  lastTokenRefresh:u.lastTokenRefresh || Date.now()
+})); }
+function getStoredSession(){ try{return JSON.parse(localStorage.getItem(SESSION_KEY));}catch{return null;} }
+function clearSession(){ localStorage.removeItem(SESSION_KEY); }
+
+function refreshTokenBalance(user){
+  if(!user || user.unlimitedTokens) return user;
+  const now = Date.now();
+  if(!user.lastTokenRefresh){
+    user.lastTokenRefresh = now;
+    if(user.tokens == null || typeof user.tokens !== 'number') user.tokens = STARTING_TOKENS;
+  }
+  if(now - user.lastTokenRefresh >= TOKEN_REFRESH_INTERVAL){
+    if(user.isPremium){
+      user.tokens = user.premiumDailyTokens || PREMIUM_DAILY_TOKENS;
+    } else {
+      user.tokens = STARTING_TOKENS;
+    }
+    user.lastTokenRefresh = now;
+  }
+  return user;
+}
+
+function getTokenCost(input){
+  const words = typeof input === 'number'
+    ? input
+    : (input||'').trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(TOKEN_BATCH_COST, Math.ceil(words / TOKEN_BATCH_WORDS) * TOKEN_BATCH_COST);
+}
+function ensureUserTokens(user){
+  if(!user) return user;
+  if(user.unlimitedTokens) return user;
+  if(user.tokens == null || typeof user.tokens !== 'number') user.tokens = STARTING_TOKENS;
+  if(!user.lastTokenRefresh) user.lastTokenRefresh = Date.now();
+  return refreshTokenBalance(user);
+}
+function updateUserTokensDisplay(){
+  const el = document.getElementById('user-tokens-display');
+  if(!el) return;
+  // make tokens area interactive
+  el.style.cursor = 'pointer';
+  if(currentSession?.unlimitedTokens){
+    el.textContent = 'Tokens: Unlimited';
+    el.onclick = () => openProfile();
+    el.style.color = '';
+    return;
+  }
+  const tokens = currentSession?.tokens ?? 0;
+  if(currentSession?.isPremium){
+    const daily = currentSession.premiumDailyTokens || PREMIUM_DAILY_TOKENS;
+    el.textContent = `Tokens: ${tokens} (Premium: ${daily}/day)`;
+    el.onclick = () => openProfile();
+  } else {
+    el.textContent = `Tokens: ${tokens}`;
+    el.onclick = () => openUpgradePanel();
+  }
+  if(tokens < 50) el.style.color = 'var(--accent)'; // low balance warning
+  else el.style.color = '';
+  // Update premium badge and visual state
+  updatePremiumStatusUI();
+  // Update photo upload UI based on premium/photo permission
+  try{ updatePhotoUI(); updateAdminTopButton(); }catch(e){}
+}
+
+function triggerImageUpload(){
+  if(!currentSession){ showUpgradePopup(); return; }
+  if(currentSession.unlimitedTokens || currentSession.isPremium || currentSession.canSendPhotos){
+    document.getElementById('file-input').click();
+  } else {
+    showUpgradePopup();
+  }
+}
+
+function updatePhotoUI(){
+  const btn = document.getElementById('uploadBtn');
+  const fileInput = document.getElementById('file-input');
+  if(!btn || !fileInput) return;
+  const allowed = currentSession && (currentSession.unlimitedTokens || currentSession.isPremium || currentSession.canSendPhotos);
+  // visually disable if not allowed
+  if(!allowed){ btn.style.opacity = '0.45'; btn.style.cursor = 'not-allowed'; btn.title = 'Photos available for MathMind+ only'; }
+  else { btn.style.opacity = '1'; btn.style.cursor = 'pointer'; btn.title = 'Upload image of problem'; }
+}
+
+function updatePremiumStatusUI(){
+  const avatar = document.getElementById('user-avatar');
+  const nameEl = document.getElementById('user-name-display');
+  if(!avatar || !nameEl || !currentSession) return;
+  const initials = currentSession.name ? currentSession.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) : (currentSession.email||'?')[0].toUpperCase();
+  avatar.textContent = currentSession.isPremium ? `${initials}+` : initials;
+  avatar.style.background = currentSession.isPremium ? 'var(--accent)' : 'var(--ink)';
+  nameEl.textContent = currentSession.isPremium ? `${currentSession.name||currentSession.email} +` : (currentSession.name||currentSession.email);
+}
+
+function updateAdminTopButton(){
+  const container = document.getElementById('admin-top-center');
+  const requestsBtn = document.getElementById('admin-requests-btn');
+  if(requestsBtn){
+    requestsBtn.style.display = currentSession && currentSession.isAdmin ? 'inline-flex' : 'none';
+  }
+  if(!container) return;
+  container.innerHTML = '';
+  if(currentSession && currentSession.isAdmin){
+    const users = getUsers();
+    const pending = Object.values(users).filter(u=>u.lastPaymentStatus==='pending').length;
+    const btn = document.createElement('button');
+    btn.id = 'adminPendingTopBtn';
+    btn.textContent = `REQUESTS${pending > 0 ? ` (${pending})` : ''}`;
+    btn.style = 'padding:8px 12px;border-radius:6px;background:#2563eb;color:white;border:none;cursor:pointer;font-family:var(--mono);font-size:13px;';
+    btn.onclick = () => showAdminPaymentsFullscreen();
+    container.appendChild(btn);
+  }
+}
+function saveCurrentUser(){
+  if(!currentSession || !currentSession.email) return;
+  const users = getUsers();
+  const stored = users[currentSession.email];
+  if(stored){
+    stored.tokens = currentSession.tokens;
+    stored.unlimitedTokens = currentSession.unlimitedTokens;
+    stored.lastTokenRefresh = currentSession.lastTokenRefresh;
+    stored.isPremium = currentSession.isPremium;
+    stored.premiumDailyTokens = currentSession.premiumDailyTokens;
+    stored.canSendPhotos = currentSession.canSendPhotos;
+    stored.lastPaymentTx = currentSession.lastPaymentTx;
+    stored.lastPaymentAt = currentSession.lastPaymentAt;
+    stored.lastPaymentStatus = currentSession.lastPaymentStatus;
+    stored.requestMethod = currentSession.requestMethod;
+    stored.requestEmail = currentSession.requestEmail;
+    stored.lastPaymentReceipt = currentSession.lastPaymentReceipt;
+    stored.isAdmin = currentSession.isAdmin;
+    stored.tokenHistory = currentSession.tokenHistory || stored.tokenHistory || [];
+    stored.requestHistory = currentSession.requestHistory || stored.requestHistory || [];
+    // remove any temporary upload placeholder
+    delete currentSession._pendingUpgradeReceipt;
+    stored.premiumActivatedAt = currentSession.premiumActivatedAt;
+    users[currentSession.email] = stored;
+    saveUsers(users);
+  }
+  setSession(currentSession);
+}
+
+function ensureSessionHistory(){
+  if(!currentSession) return;
+  currentSession.tokenHistory = currentSession.tokenHistory || [];
+  currentSession.requestHistory = currentSession.requestHistory || [];
+}
+
+function recordTokenUsage(action, amount, notes){
+  if(!currentSession) return;
+  ensureSessionHistory();
+  currentSession.tokenHistory.unshift({
+    timestamp: Date.now(),
+    action: action || 'Usage',
+    amount: amount || 0,
+    notes: notes || '',
+    balance: currentSession.tokens
+  });
+  currentSession.tokenHistory = currentSession.tokenHistory.slice(0,20);
+  saveCurrentUser();
+}
+
+function addUserRequestEvent(email, status, method, notes){
+  const users = getUsers();
+  if(!users[email]) return;
+  users[email].requestHistory = users[email].requestHistory || [];
+  users[email].requestHistory.unshift({
+    timestamp: Date.now(),
+    status: status || 'pending',
+    method: method || 'email',
+    notes: notes || '',
+    email: email
+  });
+  users[email].requestHistory = users[email].requestHistory.slice(0,20);
+  saveUsers(users);
+  if(currentSession && currentSession.email === email){
+    currentSession.requestHistory = users[email].requestHistory;
+    saveCurrentUser();
+  }
+}
+
+
+function ensureDefaultAccount(){
+  const users = getUsers();
+  if(!users['test.test@test.com']){
+    users['test.test@test.com'] = {
+      username: 'testuser',
+      name: 'Test User',
+      email: 'test.test@test.com',
+      password: btoa('willow'),
+      unlimitedTokens: true,
+      lastTokenRefresh: Date.now()
+    };
+  } else {
+    users['test.test@test.com'].username = users['test.test@test.com'].username || 'testuser';
+  }
+  // remove any Karampv120 account and clear admin flags while admin mode is disabled
+  for(const email of Object.keys(users)){
+    const user = users[email];
+    if(user && user.username && user.username.toLowerCase() === 'karampv120'){
+      delete users[email];
+      continue;
+    }
+    if(user && user.isAdmin){ delete user.isAdmin; }
+  }
+  saveUsers(users);
+}
+
+function showAuthScreen(){
+  document.getElementById('auth-screen').style.display='flex';
+  document.getElementById('app-wrapper').classList.remove('visible');
+}
+
+function getUpgradeElement(){
+  return document.getElementById('upgrade-page') || document.getElementById('upgrade-popup');
+}
+
+function showUpgradePopup(){ openUpgradePanel(); }
+
+function openUpgradePanel(){
+  const page = document.getElementById('upgrade-page');
+  if(page){ page.style.display='flex'; updateUpgradePage(); return; }
+  const popup = document.getElementById('upgrade-popup');
+  if(popup){ popup.style.display='flex'; }
+}
+
+function closeUpgradePanel(){
+  const page = document.getElementById('upgrade-page');
+  if(page){ page.style.display='none'; }
+  const popup = document.getElementById('upgrade-popup');
+  if(popup){ popup.style.display='none'; }
+}
+
+function closeUpgradePopup(){ closeUpgradePanel(); }
+
+function updateUpgradePage(){
+  const statusEl = document.getElementById('upgrade-page-status');
+  const emailInput = document.getElementById('upgrade-page-email');
+  const successEl = document.getElementById('upgrade-page-success');
+  const errorEl = document.getElementById('upgrade-page-error');
+  if(!statusEl) return;
+  if(errorEl){ errorEl.style.display='none'; }
+  if(successEl){ successEl.style.display='none'; }
+  if(currentSession?.isPremium){
+    statusEl.innerHTML = `<strong>Current plan:</strong> MathMind+ active <span class="premium-badge">+</span>`;
+    if(emailInput) emailInput.value = currentSession.email || '';
+  } else if(currentSession){
+    const pending = currentSession.lastPaymentStatus === 'pending';
+    statusEl.innerHTML = `<strong>Current plan:</strong> Standard${pending ? ' — approval pending' : ''}`;
+    if(emailInput && !emailInput.value) emailInput.value = currentSession.email || '';
+  } else {
+    statusEl.innerHTML = '<strong>Current plan:</strong> Standard';
+  }
+}
+
+function confirmUpgradeWithTx(){
+  const txInput = document.getElementById('upgrade-tx-id');
+  const tx = txInput ? txInput.value.trim() : '';
+  const popup = document.getElementById('upgrade-popup');
+  if(!popup) return;
+  let err = popup.querySelector('.upgrade-error');
+  if(!err){ err = document.createElement('div'); err.className = 'upgrade-error'; err.style = 'color:#8b1a00;margin-top:8px;font-size:13px;'; popup.querySelector('div')?.appendChild(err); }
+  if(!tx){ err.textContent = 'Please paste your Cash App transaction ID to submit the purchase.'; return; }
+  if(!/^[A-Za-z0-9\-]{6,}$/.test(tx)){
+    err.textContent = 'Invalid transaction ID format. Please check and try again.'; return;
+  }
+  // Save as pending transaction for manual verification (client-only)
+  if(!currentSession) return;
+  currentSession.lastPaymentTx = tx;
+  currentSession.lastPaymentAt = Date.now();
+  currentSession.lastPaymentStatus = 'pending';
+  currentSession.requestMethod = 'tx';
+  // attach any uploaded receipt stored temporarily
+  if(currentSession._pendingUpgradeReceipt){
+    currentSession.lastPaymentReceipt = currentSession._pendingUpgradeReceipt;
+    delete currentSession._pendingUpgradeReceipt;
+  }
+  // Do NOT grant premium automatically. Admin must approve.
+  saveCurrentUser();
+  updateUserTokensDisplay();
+  closeUpgradePopup();
+  appendMessage('ai', '<div class="error-bubble" style="background:#fff8e6;border-color:#f0d27a;color:#6b4a00;">Purchase submitted and is pending verification. An admin must approve your payment before MathMind+ features are activated.</div>', '');
+}
+
+function requestAdminApprovalByEmail(){
+  const emailInput = document.getElementById('upgrade-page-email') || document.getElementById('upgrade-email-only');
+  const email = emailInput ? emailInput.value.trim().toLowerCase() : (currentSession?.email || '');
+  const errorEl = document.getElementById('upgrade-page-error');
+  const successEl = document.getElementById('upgrade-page-success');
+  if(errorEl){ errorEl.style.display='none'; }
+  if(successEl){ successEl.style.display='none'; }
+  if(!email){ if(errorEl){ errorEl.textContent = 'Please enter your email to request admin approval.'; errorEl.style.display='block'; } return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    if(errorEl){ errorEl.textContent = 'Please enter a valid email address.'; errorEl.style.display='block'; } return;
+  }
+  if(!currentSession) return;
+  currentSession.lastPaymentTx = null;
+  currentSession.lastPaymentAt = Date.now();
+  currentSession.lastPaymentStatus = 'pending';
+  currentSession.requestMethod = 'email';
+  currentSession.requestEmail = email;
+  // attach any uploaded receipt stored temporarily
+  if(currentSession._pendingUpgradeReceipt){
+    currentSession.lastPaymentReceipt = currentSession._pendingUpgradeReceipt;
+    delete currentSession._pendingUpgradeReceipt;
+  }
+  addUserRequestEvent(currentSession.email, 'pending', 'email', `Requested admin approval using ${email}`);
+  saveCurrentUser();
+  updateUserTokensDisplay();
+  updateUpgradePage();
+  if(successEl){ successEl.textContent = 'Request submitted. An admin will review your MathMind+ approval shortly.'; successEl.style.display='block'; }
+  closeUpgradePanel();
+  appendMessage('ai', '<div class="error-bubble" style="background:#eef6ff;border-color:#7db7ff;color:#0f4d9d;">Admin approval request submitted using your email. An admin will review it shortly.</div>', '');
+}
+
+
+function uploadReceiptForUpgrade(event){
+  const file = event.target.files && event.target.files[0];
+  const popup = document.getElementById('upgrade-popup');
+  if(!file || !popup) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    const base64 = dataUrl.split(',')[1];
+    // store temporarily on session until TX is submitted
+    if(!currentSession) currentSession = {};
+    currentSession._pendingUpgradeReceipt = { base64, mimeType: file.type, previewUrl: dataUrl, name: file.name };
+    const note = popup.querySelector('.upgrade-receipt-note');
+    if(!note){ const n = document.createElement('div'); n.className='upgrade-receipt-note'; n.style='font-size:12px;color:var(--muted);margin-top:8px;'; n.textContent = 'Receipt attached.'; popup.querySelector('div')?.appendChild(n); }
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+// Admin helper to approve pending payment (client-only)
+function approvePendingPaymentForCurrentUser(){
+  if(!currentSession || currentSession.lastPaymentStatus!=='pending') return;
+  currentSession.isPremium = true;
+  currentSession.premiumDailyTokens = PREMIUM_DAILY_TOKENS;
+  currentSession.tokens = currentSession.premiumDailyTokens;
+  currentSession.canSendPhotos = true;
+  currentSession.lastPaymentStatus = 'approved';
+  currentSession.premiumActivatedAt = Date.now();
+  saveCurrentUser();
+  updateUserTokensDisplay();
+  appendMessage('ai', '<div class="error-bubble" style="background:#edf7ff;border-color:#9ec9ff;color:#0f4d9d;">Payment approved. MathMind+ is now active for this account.</div>', '');
+}
+
+function showAdminPaymentsFullscreen(){
+  const users = getUsers();
+  const pending = Object.values(users).filter(u=>u.lastPaymentStatus==='pending');
+  const container = document.getElementById('main-content');
+  let inner = `<div style="display:flex;flex-direction:column;height:100%;background:var(--paper);">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--paper2);">
+      <h2 style="font-family:var(--display);margin:0;font-size:20px;">Admin: Pending Payments (${pending.length})</h2>
+      <button onclick="if(confirm('Logout?')){ currentSession=null; localStorage.removeItem('mathmind_session'); document.getElementById('auth-screen').style.display='flex'; document.getElementById('app-wrapper').classList.remove('visible'); }" style="padding:8px 14px;border-radius:6px;background:#f5c2c2;color:#8b1a00;border:1px solid var(--border);cursor:pointer;font-weight:bold;font-size:12px;">Logout</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:20px;">
+      <div style="max-width:900px;margin:0 auto;">`;
+  if(!pending.length) inner += '<div style="color:var(--muted);text-align:center;padding:60px 20px;"><div style="font-size:48px;margin-bottom:16px;">✓</div><p style="font-size:18px;">No pending payments. All caught up!</p></div>';
+  pending.forEach(u=>{
+    inner += `<div style="border:1px solid var(--border);padding:16px;border-radius:8px;margin-bottom:16px;display:flex;align-items:flex-start;gap:16px;background:var(--paper);">`;
+    inner += `<div style="width:100px;height:100px;flex-shrink:0;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;background:var(--paper);cursor:${u.lastPaymentReceipt?'pointer':'default'};border-radius:6px;" onclick="${u.lastPaymentReceipt ? `showReceiptFullscreen('${u.lastPaymentReceipt.previewUrl}', '${escapeHtml(u.email).replace(/'/g, "\\'")}')` : ''}">`;
+    inner += u.lastPaymentReceipt ? `<img src="${u.lastPaymentReceipt.previewUrl}" style="max-width:96px;max-height:96px;object-fit:cover;border-radius:4px;" title="Click to view full-size">` : '<span style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">No receipt</span>';
+    inner += `</div><div style="flex:1;min-width:0;">`;
+    inner += `<div style="font-weight:bold;font-size:16px;">${escapeHtml(u.name||u.email)}</div>`;
+    inner += `<div style="font-size:13px;color:var(--muted);margin-top:4px;">${escapeHtml(u.email)}</div>`;
+    inner += `<div style="font-size:13px;margin-top:8px;padding:8px;background:var(--paper);border-radius:4px;border-left:3px solid var(--accent);"><strong>Request type:</strong> ${escapeHtml(u.requestMethod==='email' ? 'Email approval' : 'TX approval')}<br><strong>TX ID:</strong> ${escapeHtml(u.lastPaymentTx||'N/A')}</div>`;
+    inner += `</div><div style="display:flex;flex-direction:column;gap:10px;">`;
+    inner += `<button style="padding:10px 16px;border-radius:6px;background:var(--accent);color:var(--paper);border:none;cursor:pointer;font-weight:bold;font-size:14px;" onclick="approvePaymentForEmail('${u.email.replace(/'/g,"\\'")}'); setTimeout(showAdminPaymentsFullscreen, 100);">✓ Approve</button>`;
+    inner += `<button style="padding:10px 16px;border-radius:6px;background:#f5c2c2;color:#8b1a00;border:1px solid var(--border);cursor:pointer;font-weight:bold;font-size:14px;" onclick="declinePaymentForEmail('${u.email.replace(/'/g,"\\'")}'); setTimeout(showAdminPaymentsFullscreen, 100);">✕ Decline</button>`;
+    inner += `</div></div>`;
+  });
+  inner += '</div></div></div>';
+  container.innerHTML = inner;
+}
+
+function openAdminPayments(){
+  const users = getUsers();
+  const pending = Object.values(users).filter(u=>u.lastPaymentStatus==='pending');
+  const modalId = 'admin-payments-modal';
+  let modal = document.getElementById(modalId);
+  if(modal){ modal.remove(); }
+  modal = document.createElement('div'); modal.id = modalId;
+  modal.style = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:600;display:flex;align-items:center;justify-content:center;';
+  let inner = `<div style="background:var(--paper);border-radius:8px;padding:20px;max-width:720px;width:95%;max-height:80vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;font-family:var(--display)">Pending Payments</h3><button onclick="document.getElementById('${modalId}').remove()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted)">&times;</button></div>`;
+  if(!pending.length) inner += '<p style="color:var(--muted)">No pending payments.</p>';
+  pending.forEach(u=>{
+    inner += `<div style="border:1px solid var(--border);padding:12px;border-radius:6px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px;">
+      <div style="width:84px;height:84px;flex-shrink:0;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;background:var(--paper2);cursor:${u.lastPaymentReceipt?'pointer':'default'};" onclick="${u.lastPaymentReceipt ? `showReceiptFullscreen('${u.lastPaymentReceipt.previewUrl}', '${escapeHtml(u.email).replace(/'/g, "\\'")}')`  : ''}">
+        ${u.lastPaymentReceipt ? `<img src="${u.lastPaymentReceipt.previewUrl}" style="max-width:80px;max-height:80px;object-fit:cover;" title="Click to view full-size">` : '<span style="font-size:12px;color:var(--muted);padding:6px;">No receipt</span>'}
+      </div>
+      <div style="flex:1;min-width:0;"><strong>${escapeHtml(u.name||u.email)}</strong><div style="font-size:12px;color:var(--muted)">${escapeHtml(u.email)}</div><div style="font-size:12px;margin-top:6px;">TX: ${escapeHtml(u.lastPaymentTx||'')}</div></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button style="padding:8px 12px;border-radius:6px;background:var(--accent);color:var(--paper);border:none;cursor:pointer;" onclick="approvePaymentForEmail('${u.email.replace(/'/g,"\\'")}')">Approve</button>
+        <button style="padding:8px 12px;border-radius:6px;background:#f3f3f3;color:var(--muted);border:1px solid var(--border);cursor:pointer;" onclick="declinePaymentForEmail('${u.email.replace(/'/g,"\\'")}')">Decline</button>
+      </div>
+    </div>`;
+  });
+  inner += '</div>';
+  modal.innerHTML = inner;
+  document.body.appendChild(modal);
+}
+
+function declinePaymentForEmail(email){
+  const users = getUsers();
+  if(!users[email]) return alert('User not found');
+  users[email].lastPaymentStatus = 'declined';
+  users[email].lastPaymentDeclinedAt = Date.now();
+  addUserRequestEvent(email, 'declined', users[email].requestMethod || 'email', 'Admin declined the payment request.');
+  saveUsers(users);
+  if(currentSession && currentSession.email === email){
+    currentSession.lastPaymentStatus = 'declined';
+    saveCurrentUser();
+    updateUserTokensDisplay();
+    appendMessage('ai', '<div class="error-bubble" style="background:#fff7f7;border-color:#f5c2c2;color:#8b1a00;">Payment declined. Please check your transaction and try again.</div>', '');
+  } else {
+    addUserNotification(email, 'declined', null);
+  }
+  const modal = document.getElementById('admin-payments-modal'); if(modal) modal.remove();
+  setTimeout(() => { updateAdminTopButton(); currentSession.isAdmin ? showAdminPaymentsFullscreen() : openAdminPayments(); }, 50);
+}
+
+function approvePaymentForEmail(email){
+  const users = getUsers();
+  if(!users[email]) return alert('User not found');
+  users[email].isPremium = true;
+  users[email].premiumDailyTokens = PREMIUM_DAILY_TOKENS;
+  users[email].tokens = users[email].premiumDailyTokens;
+  users[email].canSendPhotos = true;
+  users[email].lastPaymentStatus = 'approved';
+  users[email].premiumActivatedAt = Date.now();
+  addUserRequestEvent(email, 'approved', users[email].requestMethod || 'email', 'Admin approved the payment request.');
+  saveUsers(users);
+  if(currentSession && currentSession.email === email){
+    currentSession.isPremium = true;
+    currentSession.premiumDailyTokens = PREMIUM_DAILY_TOKENS;
+    currentSession.tokens = currentSession.premiumDailyTokens;
+    currentSession.canSendPhotos = true;
+    currentSession.lastPaymentStatus = 'approved';
+    currentSession.premiumActivatedAt = Date.now();
+    saveCurrentUser();
+    updateUserTokensDisplay();
+    appendMessage('ai', '<div class="error-bubble" style="background:#edf7ff;border-color:#9ec9ff;color:#0f4d9d;">🎉 Payment approved! MathMind+ is now active — you receive 1,000 tokens per day and can send photos.</div>', '');
+  } else {
+    addUserNotification(email, 'approved', null);
+  }
+  const modal = document.getElementById('admin-payments-modal'); if(modal) modal.remove();
+  setTimeout(() => { updateAdminTopButton(); currentSession.isAdmin ? showAdminPaymentsFullscreen() : openAdminPayments(); }, 50);
+}
+
+function showReceiptFullscreen(imageUrl, email){
+  const modal = document.createElement('div');
+  modal.style = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:700;display:flex;align-items:center;justify-content:center;';
+  modal.onclick = () => modal.remove();
+  modal.innerHTML = `<div style="position:relative;max-width:90vw;max-height:90vh;"><img src="${imageUrl}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;"><button onclick="this.closest('div').parentElement.remove()" style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.7);color:white;border:none;border-radius:50%;width:40px;height:40px;font-size:24px;cursor:pointer;font-weight:bold;">×</button><div style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);color:white;font-size:12px;background:rgba(0,0,0,0.7);padding:8px 12px;border-radius:4px;">Click to close • Email: ${email}</div></div>`;
+  document.body.appendChild(modal);
+}
+
+function addUserNotification(email, status, message){
+  const key = `mathmind_notifications_${email}`;
+  try {
+    const notifs = JSON.parse(localStorage.getItem(key)||'[]');
+    notifs.push({
+      id: Date.now().toString(36),
+      status: status,
+      message: message || (status === 'approved' ? '🎉 Your payment was approved! MathMind+ is now active.' : 'Your payment was declined. Please check and try again.'),
+      timestamp: Date.now(),
+      read: false
+    });
+    localStorage.setItem(key, JSON.stringify(notifs));
+  } catch(e) { console.error('Notification storage error:', e); }
+}
+
+function showUserNotifications(){
+  if(!currentSession) return;
+  const key = `mathmind_notifications_${currentSession.email}`;
+  try {
+    const notifs = JSON.parse(localStorage.getItem(key)||'[]');
+    const unread = notifs.filter(n=>!n.read);
+    if(!unread.length) return;
+    unread.forEach(notif => {
+      const bgColor = notif.status === 'approved' ? '#edf7ff' : '#fff7f7';
+      const borderColor = notif.status === 'approved' ? '#9ec9ff' : '#f5c2c2';
+      const textColor = notif.status === 'approved' ? '#0f4d9d' : '#8b1a00';
+      appendMessage('ai', `<div class="error-bubble" style="background:${bgColor};border-color:${borderColor};color:${textColor};">${escapeHtml(notif.message)}</div>`, '');
+      notif.read = true;
+    });
+    localStorage.setItem(key, JSON.stringify(notifs));
+  } catch(e) { console.error('Notification load error:', e); }
+}
+
+function showApp(user){
+  const users = getUsers();
+  if(user && user.email && users[user.email]){
+    user = Object.assign({}, users[user.email], user);
+  }
+  currentSession=ensureUserTokens(user);
+  saveCurrentUser();
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('app-wrapper').classList.add('visible');
+  const requestsBtn = document.getElementById('admin-requests-btn');
+  if(requestsBtn){
+    requestsBtn.style.display = currentSession && currentSession.isAdmin ? 'inline-flex' : 'none';
+  }
+  // Admin users only see pending payments
+  if(currentSession.isAdmin){
+    document.getElementById('chat-sidebar').style.display='none';
+    document.getElementById('messages').parentElement.style.display='none';
+    document.querySelector('.input-area').style.display='none';
+    const title = document.getElementById('topbar-title');
+    if(title){ title.textContent = 'Admin Requests'; }
+    const requestsBtn = document.getElementById('admin-requests-btn');
+    if(requestsBtn){
+      requestsBtn.style.display = 'inline-flex';
+      requestsBtn.textContent = 'REQUESTS';
+    }
+    updateAdminTopButton();
+    showAdminPaymentsFullscreen();
+    return;
+  }
+  updateUserTokensDisplay();
+  updateAdminTopButton();
+  updatePremiumStatusUI();
+  const initials=user.name?user.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2):user.email[0].toUpperCase();
+  document.getElementById('user-avatar').textContent=initials;
+  document.getElementById('user-name-display').textContent=user.name||user.email;
+  document.getElementById('user-email-display').textContent=user.email;
+  inMemoryMessages={};
+  sidebarOpen = !isMobile();
+  const sidebar = document.getElementById('chat-sidebar');
+  if(isMobile()){
+    sidebar.classList.add('collapsed');
+    sidebar.classList.remove('mobile-open');
+  } else {
+    sidebar.classList.remove('collapsed');
+    sidebar.classList.remove('mobile-open');
+  }
+  const chats=loadChats();
+  if(chats.length){
+    currentChatId=chats[0].id;
+    inMemoryMessages[currentChatId]=chats[0].messages||[];
+    document.getElementById('topbar-title').textContent=chats[0].title;
+    renderMessages(inMemoryMessages[currentChatId]);
+  } else {
+    const chat=createNewChatRecord();
+    currentChatId=chat.id;
+    inMemoryMessages[currentChatId]=[];
+    renderMessages([]);
+  }
+  renderChatList();
+  // Show pending notifications after UI is ready
+  setTimeout(showUserNotifications, 100);
+}
+
+function showAuthError(msg){ const el=document.getElementById('auth-error'); el.textContent=msg; el.classList.add('visible'); document.getElementById('auth-success').classList.remove('visible'); }
+function showAuthSuccess(msg){ const el=document.getElementById('auth-success'); el.textContent=msg; el.classList.add('visible'); document.getElementById('auth-error').classList.remove('visible'); }
+function clearAuthMessages(){ document.getElementById('auth-error').classList.remove('visible'); document.getElementById('auth-success').classList.remove('visible'); }
+
+function switchTab(tab){
+  clearAuthMessages();
+  resetSignupConfirmation();
+  document.getElementById('form-login').style.display=tab==='login'?'block':'none';
+  document.getElementById('form-signup').style.display=tab==='signup'?'block':'none';
+  document.getElementById('tab-login').classList.toggle('active',tab==='login');
+  document.getElementById('tab-signup').classList.toggle('active',tab==='signup');
+}
+
+function authKey(e,mode){ if(e.key==='Enter'){ if(mode==='login')doLogin(); else if(mode==='signup')doSignup(); else if(mode==='confirm')confirmSignup(); } }
+
+function resetSignupConfirmation(){
+  pendingSignupState = null;
+  document.getElementById('signup-confirmation').style.display='none';
+  document.getElementById('signup-submit-btn').style.display='block';
+  const gDiv = document.getElementById('signup-google-divider');
+  const gBtn = document.getElementById('signup-google-btn');
+  if(gDiv) gDiv.style.display='';
+  if(gBtn) gBtn.style.display='';
+  document.getElementById('signup-confirm-btn').disabled = false;
+  ['signup-username','signup-email','signup-password'].forEach(id=>{ const el=document.getElementById(id); if(el)el.disabled=false; });
+  const codeInput=document.getElementById('signup-code'); if(codeInput)codeInput.value='';
+  const statusEl=document.getElementById('email-check-status'); if(statusEl){ statusEl.textContent=''; statusEl.className='email-check-status'; }
+}
+
+function generateVerificationCode(){ return Math.floor(100000 + Math.random() * 900000).toString(); }
+
+function updateStrength(val){
+  const segs=['s1','s2','s3','s4'].map(id=>document.getElementById(id));
+  const colors=['#e84c1e','#f59e0b','#3b82f6','#22c55e'];
+  let s=0;
+  if(val.length>=6)s++; if(val.length>=10)s++;
+  if(/[A-Z]/.test(val)&&/[0-9]/.test(val))s++;
+  if(/[^A-Za-z0-9]/.test(val))s++;
+  segs.forEach((seg,i)=>{ seg.style.background=i<s?colors[s-1]:'var(--border)'; });
+}
+
+function doLogin(){
+  clearAuthMessages();
+  const username=document.getElementById('login-username').value.trim().toLowerCase();
+  const pass=document.getElementById('login-password').value;
+  if(!username||!pass){showAuthError('Please fill in all fields.');return;}
+  const users=getUsers();
+  const foundEmail = Object.keys(users).find(email => users[email].username && users[email].username.toLowerCase() === username);
+  if(!foundEmail){showAuthError('No account found with that username.');return;}
+  const foundUser = users[foundEmail];
+  if(foundUser.password!==btoa(pass)){showAuthError('Incorrect password.');return;}
+  const user = ensureUserTokens(foundUser);
+  user.isAdmin = foundUser.isAdmin || false;
+  user.isPremium = foundUser.isPremium || false;
+  user.canSendPhotos = foundUser.canSendPhotos || false;
+  users[foundEmail] = user;
+  saveUsers(users);
+  setSession(user); showApp(user);
+}
+
+function doSignup(){
+  clearAuthMessages();
+  const username=document.getElementById('signup-username').value.trim();
+  const email=document.getElementById('signup-email').value.trim().toLowerCase();
+  const pass=document.getElementById('signup-password').value;
+  if(!username||!email||!pass){showAuthError('Please fill in all fields.');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showAuthError('Please enter a valid email.');return;}
+  // Check that email passed live validation (not flagged as fake/disposable)
+  const statusEl = document.getElementById('email-check-status');
+  if(statusEl && statusEl.classList.contains('invalid')){showAuthError('Please enter a real, valid email address.');return;}
+  if(pass.length<6){showAuthError('Password must be at least 6 characters.');return;}
+  const users=getUsers();
+  if(users[email]){showAuthError('An account with this email already exists.');return;}
+  if(Object.values(users).some(u=>u.username && u.username.toLowerCase()===username.toLowerCase())){showAuthError('Username already taken.');return;}
+  const code = generateVerificationCode();
+  pendingSignupState = { username, email, password:btoa(pass), tokens:STARTING_TOKENS, lastTokenRefresh:Date.now(), unlimitedTokens:false, isPremium:false, canSendPhotos:false, verificationCode:code };
+  document.getElementById('signup-confirmation').style.display='block';
+  document.getElementById('signup-submit-btn').style.display='none';
+  const gDiv = document.getElementById('signup-google-divider');
+  const gBtn = document.getElementById('signup-google-btn');
+  if(gDiv) gDiv.style.display='none';
+  if(gBtn) gBtn.style.display='none';
+  ['signup-username','signup-email','signup-password'].forEach(id=>{ const el=document.getElementById(id); if(el)el.disabled=true; });
+  showAuthSuccess(`Confirmation code sent from developercosmos9@gmail.com. Your code is: ${code}`);
+}
+
+/* ── EMAIL VALIDATION ── */
+let emailCheckTimer = null;
+const DISPOSABLE_DOMAINS = new Set([
+  'mailinator.com','guerrillamail.com','10minutemail.com','temp-mail.org','throwam.com',
+  'fakeinbox.com','maildrop.cc','yopmail.com','trashmail.com','dispostable.com',
+  'tempmail.com','sharklasers.com','guerrillamailblock.com','grr.la','guerrillamail.info',
+  'spam4.me','tempr.email','discard.email','cfl.ms','spamgourmet.com','trashmail.at',
+  'spamzilla.org','mailnull.com','spamfree24.org','tempinbox.com','getnada.com',
+  'mohmal.com','mailnesia.com','throwam.com','binkmail.com','crazymailing.com'
+]);
+
+function isDisposableEmail(email){
+  const domain = email.split('@')[1]?.toLowerCase();
+  if(!domain) return true;
+  return DISPOSABLE_DOMAINS.has(domain);
+}
+
+function isValidEmailFormat(email){
+  // Must have local@domain.tld, tld must be 2+ chars, no consecutive dots
+  return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(email) && !email.includes('..');
+}
+
+function triggerEmailCheck(value, immediate=false){
+  const statusEl = document.getElementById('email-check-status');
+  if(!statusEl) return;
+  const email = value.trim().toLowerCase();
+  if(!email){ statusEl.textContent=''; statusEl.className='email-check-status'; return; }
+  clearTimeout(emailCheckTimer);
+  const delay = immediate ? 0 : 800;
+  emailCheckTimer = setTimeout(()=>validateEmailLive(email, statusEl), delay);
+}
+
+function validateEmailLive(email, statusEl){
+  if(!isValidEmailFormat(email)){
+    statusEl.className='email-check-status invalid';
+    statusEl.innerHTML='✗ Invalid email format';
+    return;
+  }
+  if(isDisposableEmail(email)){
+    statusEl.className='email-check-status invalid';
+    statusEl.innerHTML='✗ Disposable/fake emails are not allowed';
+    return;
+  }
+  // Check if email already registered
+  const users=getUsers();
+  if(users[email]){
+    statusEl.className='email-check-status invalid';
+    statusEl.innerHTML='✗ An account already exists with this email';
+    return;
+  }
+  // Check common known-good TLDs vs suspicious patterns
+  const domain = email.split('@')[1];
+  const knownGoodDomains = ['gmail.com','yahoo.com','outlook.com','hotmail.com','icloud.com','protonmail.com','proton.me','aol.com','live.com','msn.com','me.com','mac.com'];
+  const tld = domain.split('.').pop();
+  const suspiciousTld = ['xyz','click','pw','tk','ml','ga','cf','gq','loan','review','faith','bid','trade','cricket'].includes(tld);
+  if(suspiciousTld && !knownGoodDomains.includes(domain)){
+    statusEl.className='email-check-status invalid';
+    statusEl.innerHTML='✗ This email domain does not appear to be valid';
+    return;
+  }
+  statusEl.className='email-check-status valid';
+  statusEl.innerHTML='✓ Email looks good';
+}
+
+/* ── GOOGLE SIGN-IN (Real Google Identity Services) ── */
+const GOOGLE_CLIENT_ID = '209788996420-lbqc7010q67f9vhdbenh7c5na11mual2.apps.googleusercontent.com';
+
+function doGoogleSignIn(){
+  const existing = document.getElementById('google-signin-modal');
+  if(existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'google-signin-modal';
+  modal.style = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:600;display:flex;align-items:center;justify-content:center;';
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:12px;padding:36px 32px;width:min(380px,92%);box-shadow:0 8px 48px rgba(0,0,0,0.28);text-align:center;position:relative;">
+      <button onclick="document.getElementById('google-signin-modal').remove()" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:24px;cursor:pointer;color:#888;line-height:1;">×</button>
+      <svg width="40" height="40" viewBox="0 0 48 48" style="margin-bottom:12px;"><path fill="#EA4335" d="M24 9.5c3.1 0 5.8 1.1 8 2.9l6-6C34.5 3.1 29.6 1 24 1 14.8 1 7 6.7 3.7 14.6l7 5.4C12.5 13.8 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17z"/><path fill="#FBBC05" d="M10.7 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7-5.4C2 16.7 1 20.3 1 24s1 7.3 2.7 10l7-5.4z"/><path fill="#34A853" d="M24 47c5.6 0 10.3-1.9 13.7-5.1l-7.5-5.8c-1.9 1.3-4.3 2-6.2 2-6.2 0-11.5-4.3-13.3-10.1l-7 5.4C7 41.3 14.8 47 24 47z"/></svg>
+      <div style="font-size:17px;font-weight:700;color:#202124;font-family:'Syne',sans-serif;margin-bottom:6px;">Sign in with Google</div>
+      <div style="font-size:12px;color:#5f6368;font-family:'DM Mono',monospace;margin-bottom:22px;">to continue to MathMind AI</div>
+      <div id="google-btn-container" style="display:flex;justify-content:center;align-items:center;min-height:48px;">
+        <div style="font-size:12px;color:#aaa;font-family:'DM Mono',monospace;">Loading Google…</div>
+      </div>
+      <div id="google-modal-error" style="font-size:12px;color:#d93025;margin-top:12px;font-family:'DM Mono',monospace;"></div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  let attempts = 0;
+  const interval = setInterval(()=>{
+    attempts++;
+    if(typeof google !== 'undefined' && google.accounts && google.accounts.id){
+      clearInterval(interval);
+      try {
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (resp) => {
+            document.getElementById('google-signin-modal')?.remove();
+            handleGoogleCredential(resp);
+          },
+        });
+        const container = document.getElementById('google-btn-container');
+        if(container){
+          container.innerHTML = '';
+          google.accounts.id.renderButton(container, {
+            theme: 'outline',
+            size: 'large',
+            width: 300,
+            text: 'continue_with',
+            shape: 'rectangular',
+            logo_alignment: 'left',
+          });
+        }
+      } catch(e){
+        const err = document.getElementById('google-modal-error');
+        if(err) err.textContent = 'Failed to load Google Sign-In: ' + e.message;
+      }
+    } else if(attempts > 50){
+      clearInterval(interval);
+      const err = document.getElementById('google-modal-error');
+      if(err) err.textContent = 'Google Sign-In could not load. Check your internet connection.';
+      const container = document.getElementById('google-btn-container');
+      if(container) container.innerHTML = '';
+    }
+  }, 100);
+}
+
+async function fetchGoogleUserInfo(accessToken){
+  try {
+    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + accessToken }
+    });
+    const info = await res.json();
+    handleGoogleCredential({ userInfo: info });
+  } catch(e){
+    showAuthError('Google Sign-In failed. Please try again.');
+  }
+}
+
+function handleGoogleCredential(response){
+  try {
+    const token = response.credential;
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const email = payload.email?.toLowerCase();
+    const name = payload.name || payload.given_name || email?.split('@')[0];
+    const picture = payload.picture || '';
+    if(!email){ showAuthError('Could not retrieve email from Google. Please try again.'); return; }
+    const users = getUsers();
+    let user = users[email];
+    if(user){
+      user.googleLinked = true;
+      user.googlePicture = picture;
+      user.name = user.name || name;
+      users[email] = user;
+      saveUsers(users);
+    } else {
+      const baseUsername = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g,'').slice(0,20);
+      let username = baseUsername, suffix = 1;
+      while(Object.values(users).some(u => u.username?.toLowerCase() === username.toLowerCase())){
+        username = baseUsername + suffix++;
+      }
+      user = {
+        username, name, email,
+        password: btoa('google_oauth_' + Date.now()),
+        tokens: STARTING_TOKENS, lastTokenRefresh: Date.now(),
+        unlimitedTokens: false, isPremium: false, canSendPhotos: false,
+        googleLinked: true, googlePicture: picture
+      };
+      users[email] = user;
+      saveUsers(users);
+    }
+    clearAuthMessages();
+    const u = ensureUserTokens(user);
+    setSession(u);
+    showApp(u);
+  } catch(err) {
+    console.error('Google sign-in error:', err);
+    showAuthError('Google Sign-In failed. Please try again or use email/password.');
+  }
+}
+
+// Also remove the stale fake modal helpers that are no longer needed
+function googleEmailInput(){}
+function googleNextStep(){}
+function googleBackStep(){}
+function googleSignInComplete(){}
+
+function confirmSignup(){
+  clearAuthMessages();
+  if(!pendingSignupState){showAuthError('No signup in progress. Please start again.');return;}
+  const code=document.getElementById('signup-code').value.trim();
+  if(!code){showAuthError('Please enter the confirmation code.');return;}
+  if(code!==pendingSignupState.verificationCode){showAuthError('That code is not correct.');return;}
+  const users=getUsers();
+  users[pendingSignupState.email] = {
+    username: pendingSignupState.username,
+    name: pendingSignupState.username,
+    email: pendingSignupState.email,
+    password: pendingSignupState.password,
+    tokens: pendingSignupState.tokens,
+    lastTokenRefresh: pendingSignupState.lastTokenRefresh,
+    unlimitedTokens: false,
+    isPremium: false,
+    canSendPhotos: false
+  };
+  saveUsers(users);
+  const user = users[pendingSignupState.email];
+  pendingSignupState = null;
+  showAuthSuccess('Email confirmed! Signing you in…');
+  setTimeout(()=>{ setSession(user); showApp(user); }, 900);
+}
+
+function resendSignupCode(){
+  if(!pendingSignupState){showAuthError('No signup code to resend.');return;}
+  pendingSignupState.verificationCode = generateVerificationCode();
+  showAuthSuccess(`New confirmation code sent from developercosmos9@gmail.com. Your code is: ${pendingSignupState.verificationCode}`);
+}
+
+function doLogout(){
+  clearSession(); currentSession=null; currentChatId=null; inMemoryMessages={};
+  document.getElementById('login-username').value='';
+  document.getElementById('login-password').value='';
+  clearAuthMessages(); switchTab('login'); showAuthScreen();
+}
+
+/* ── QUIZ MODE ── */
+function openQuizPanel(){
+  document.getElementById('quiz-panel').style.display='flex';
+}
+
+function closeQuizPanel(){
+  document.getElementById('quiz-panel').style.display='none';
+}
+
+function startQuiz(difficulty){
+  const quizContent = document.getElementById('quiz-content');
+  quizContent.innerHTML = `
+    <div style="text-align:center;">
+      <p style="color:var(--muted);margin-bottom:16px;">Generating ${difficulty} quiz questions...</p>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button onclick="generateQuizQuestion('${difficulty}')" style="background:var(--accent);color:var(--paper);border:none;border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;">Start Quiz</button>
+        <button onclick="closeQuizPanel()" style="background:var(--paper2);color:var(--ink);border:1px solid var(--border);border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;">Cancel</button>
+      </div>
+    </div>
+  `;
+}
+
+async function generateQuizQuestion(difficulty){
+  const quizContent = document.getElementById('quiz-content');
+  quizContent.innerHTML = '<div style="text-align:center;"><p style="color:var(--muted);">Generating question...</p></div>';
+  
+  try{
+    const apiKey = appSettings.apiKey || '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';
+    const model = appSettings.model || 'llama-3.3-70b-versatile';
+    const prompt = `Generate a ${difficulty} level math problem for practice. Return only the problem statement, no solution. Make it challenging but solvable.`;
+    const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Authorization':'Bearer ' + apiKey
+      },
+      body:JSON.stringify({model:model,messages:[{role:'user',content:prompt}],max_tokens:200,temperature:0.8})
+    });
+    const data=await res.json();
+    const question = data.choices?.[0]?.message?.content?.trim() || 'Error generating question';
+    
+    quizContent.innerHTML = `
+      <div style="margin-bottom:20px;">
+        <p style="font-weight:500;margin-bottom:16px;">${question}</p>
+        <textarea id="quiz-answer" placeholder="Type your answer here..." style="width:100%;font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--paper2);border:1.5px solid var(--border);border-radius:var(--radius);padding:12px;resize:none;min-height:60px;margin-bottom:12px;"></textarea>
+        <div style="display:flex;gap:8px;">
+          <button onclick="checkQuizAnswer('${question.replace(/'/g, "\\'")}')" style="background:var(--accent);color:var(--paper);border:none;border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;flex:1;">Check Answer</button>
+          <button onclick="generateQuizQuestion('${difficulty}')" style="background:var(--paper2);color:var(--ink);border:1px solid var(--border);border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;">New Question</button>
+        </div>
+      </div>
+    `;
+  }catch(err){
+    quizContent.innerHTML = '<div style="text-align:center;"><p style="color:#8b1a00;">Error generating question. Try again.</p></div>';
+  }
+}
+
+async function checkQuizAnswer(question){
+  const answer = document.getElementById('quiz-answer').value.trim();
+  if(!answer) return;
+  
+  const quizContent = document.getElementById('quiz-content');
+  quizContent.innerHTML = '<div style="text-align:center;"><p style="color:var(--muted);">Checking your answer...</p></div>';
+  
+  try{
+    const apiKey = appSettings.apiKey || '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';
+    const model = appSettings.model || 'llama-3.3-70b-versatile';
+    const prompt = `Question: ${question}\nStudent's answer: ${answer}\n\nCheck if the answer is correct. Provide brief feedback and the correct solution if wrong.`;
+    const res=await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Authorization':'Bearer ' + apiKey
+      },
+      body:JSON.stringify({model:model,messages:[{role:'user',content:prompt}],max_tokens:300,temperature:0.3})
+    });
+    const data=await res.json();
+    const feedback = data.choices?.[0]?.message?.content?.trim() || 'Error checking answer';
+    
+    quizContent.innerHTML = `
+      <div style="margin-bottom:20px;">
+        <p style="font-weight:500;margin-bottom:8px;">${question}</p>
+        <p style="color:var(--muted);font-size:12px;margin-bottom:16px;">Your answer: ${answer}</p>
+        <div style="background:var(--paper2);border:1px solid var(--border);border-radius:4px;padding:12px;margin-bottom:16px;">
+          ${feedback.replace(/\n/g, '<br>')}
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="closeQuizPanel()" style="background:var(--accent);color:var(--paper);border:none;border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;flex:1;">Done</button>
+          <button onclick="startQuiz('easy')" style="background:var(--paper2);color:var(--ink);border:1px solid var(--border);border-radius:20px;padding:8px 16px;font-family:var(--mono);font-size:12px;cursor:pointer;">New Quiz</button>
+        </div>
+      </div>
+    `;
+  }catch(err){
+    quizContent.innerHTML = '<div style="text-align:center;"><p style="color:#8b1a00;">Error checking answer. Try again.</p></div>';
+  }
+}
+
+/* ── KEYBOARD SHORTCUTS ── */
+document.addEventListener('keydown', function(e){
+  // Ctrl+K for new chat
+  if(e.ctrlKey && e.key === 'k'){
+    e.preventDefault();
+    newChat();
+    return;
+  }
+  
+  // Ctrl+/ for quiz panel
+  if(e.ctrlKey && e.key === '/'){
+    e.preventDefault();
+    openQuizPanel();
+    return;
+  }
+  
+  // Escape to close quiz panel
+  if(e.key === 'Escape'){
+    const quizPanel = document.getElementById('quiz-panel');
+    if(quizPanel.style.display === 'flex'){
+      closeQuizPanel();
+      return;
+    }
+  }
+});
+
+/* ── INIT ── */
+(function(){
+  // restore theme
+  const savedTheme = localStorage.getItem('mathmind_theme')||'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  if(savedTheme==='dark') document.getElementById('dark-btn').textContent='☀';
+  appSettings = loadSettings();
+  if(appSettings.accentColor) document.documentElement.style.setProperty('--accent', appSettings.accentColor);
+  updateModeUI();
+  ensureDefaultAccount();
+  const users = getUsers();
+  const s = getStoredSession();
+  const storedUser = s && s.email ? users[s.email] : null;
+  const bannedUsername = storedUser && storedUser.username && storedUser.username.toLowerCase() === 'karampv120';
+  if(bannedUsername){ clearSession(); showAuthScreen(); }
+  else if(storedUser){ showApp(storedUser); }
+  else { showAuthScreen(); }
+  setInterval(checkTokenWarnings, 60000); // check every minute
+})();
+</script>
+</body>
+</html>
